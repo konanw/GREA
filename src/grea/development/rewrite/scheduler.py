@@ -732,6 +732,9 @@ def follow_up(run_dir, after, item_id, goal, title=None, scope=None, read=None):
         fail('REWRITE_ITEM_UNKNOWN', after, 'No such item in the plan')
     if item_id in run.items:
         fail('REWRITE_ITEM_EXISTS', item_id, 'Item id already used')
+    state = run.state['items'].get(after, {}).get('status')
+    if state not in (*DONE, 'held'):
+        fail('REWRITE_ITEM_NOT_MERGED', after, f'A rework follows a merged item; this one is {state or "pending"}')
     base = run.items[after]
     item = dict(base, id=item_id, title=title or f'{base.get("title") or after}（返工）', goal=goal,
                 scope=list(scope or base.get('scope') or []), read=list(read or base.get('read') or []))

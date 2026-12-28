@@ -466,10 +466,11 @@ class Extraction:
             self.prefabs += [path for path, kind in table.values() if kind == "cc.Prefab"]
             if row["where"] == "package":
                 folder = str(PurePosixPath(PurePosixPath(row["config"].rsplit("!", 1)[-1]).parent))
-                prefix = folder + "/" + (bundle.bases["import"] if bundle else "import") + "/"
+                base = "" if folder == "." else folder + "/"  # The bundle may be the package itself
+                prefix = base + (bundle.bases["import"] if bundle else "import") + "/"
                 files = [(m.location, m.read()) for m in scan.package.members if m.path.startswith(prefix) and m.path.endswith(".json")]
                 natives = {PurePosixPath(m.path).name.split(".")[0]: m for m in scan.package.members
-                           if m.path.startswith(folder + "/native/") and m.name.lower().endswith(IMAGES + COMPRESSED)}
+                           if m.path.startswith(base + "native/") and m.name.lower().endswith(IMAGES + COMPRESSED)}
                 opener = lambda m: m.read()  # noqa: E731
             else:
                 base = row["base"]

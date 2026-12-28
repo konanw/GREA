@@ -3,7 +3,7 @@ import uuid
 from pathlib import Path
 
 from . import __version__
-from grea.kernel.errors import DevelopmentError
+from grea.kernel.errors import DevelopmentError, said
 from .implementation import identity
 from grea.kernel.io import sha
 
@@ -139,7 +139,7 @@ def development_result(arguments, *, operation, parse=None):
     except (DevelopmentError, OSError, ValueError, TypeError, KeyError, ImportError, OverflowError) as error:
         blocked=isinstance(error,DevelopmentError) and error.status=='blocked'
         base.update(status="blocked" if blocked else "failed",
-                    diagnostics=[error.as_dict() if isinstance(error, DevelopmentError) else dict(code="IO_OR_INPUT", location="input", message=str(error))])
+                    diagnostics=[error.as_dict() if isinstance(error, DevelopmentError) else dict(code="IO_OR_INPUT", location="input", message=said(error))])
         if getattr(a,'command',None)=='qa':
             from .qa_runtime import failure_receipt
             qa_receipt=failure_receipt(error)

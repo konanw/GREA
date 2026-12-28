@@ -548,6 +548,9 @@ class RewriteRoundTest(unittest.TestCase):
     def test_follow_up_reruns_the_phase_from_the_current_integration(self):
         self.create()
         run = self.root / 'run2'
+        with self.assertRaisesRegex(Exception, 'REWRITE_ITEM_NOT_MERGED'):
+            scheduler.follow_up(run, 'B1-Core', 'B1a-Early', 'Too early')
+        self.assertNotIn('B1a-Early', (run / 'plan.json').read_text())
         self.assertEqual(scheduler.execute_all(run, phase='foundation')['counts'].get('merged'), 1)
         result = scheduler.follow_up(run, 'B1-Core', 'B1b-Fix', '验收发现：节点偏移。请修正。')
         self.assertEqual(result['phase'], 'foundation')

@@ -268,6 +268,12 @@ def prepare(audit_directory,output,previous_execution=None):
     return dict(status='prepared',candidate=str(project),targets=len(targets),report=str(out/'preparation.json'))
 
 
+def _counts(plan):
+    """What the plan replaces: Prefabs of its own, all Prefabs with the ones that contain them, and layout components."""
+    targets=plan['targets']
+    return dict(sourcePrefabs=sum(not target['aggregate'] for target in targets),targets=len(targets),componentSlots=sum(len(target['cases']) for target in targets))
+
+
 def execute(preparation,output,editor,budget_seconds,deadline_utc,window_end_utc,execute=False):
     """Run only the prepared independent candidate in one explicit new window."""
     import signal,time
@@ -299,7 +305,7 @@ def execute(preparation,output,editor,budget_seconds,deadline_utc,window_end_utc
         fail('LAYOUT_WINDOW_INVALID','$','Require a fresh <=30 minute window, <=900 method seconds and two-minute outer reserve')
     out=new_output(output,[root,source,prepared,executable]);spec=dict(schemaVersion=1,status='planned',candidate=str(root),preparation=str(prepared),editor=str(executable),method='GreaRecoveryImporter.ReplaceAuditedLayouts',
         preparationSha256=fingerprint(prepared/'preparation.json'),patchPlanSha256=receipt['patchPlanSha256'],helperSha256=receipt['helperSha256'],sourceManifestSha256=receipt['sourceManifestSha256'],
-        budgetSeconds=budget_seconds,deadlineUtc=stamp(deadline),windowEndUtc=stamp(end),sourcePrefabs=48,targets=50,componentSlots=189,reusedAssets=receipt.get('reusedAssets',0),newTargetAssets=receipt.get('newTargetAssets',50),fullReimport=False,graphics='disabled',processStarted=False,processExited=True)
+        budgetSeconds=budget_seconds,deadlineUtc=stamp(deadline),windowEndUtc=stamp(end),**_counts(plan),reusedAssets=receipt.get('reusedAssets',0),newTargetAssets=receipt.get('newTargetAssets',len(plan['targets'])),fullReimport=False,graphics='disabled',processStarted=False,processExited=True)
     write_json(out/'execution-plan.json',spec)
     if not execute:return dict(spec,report=str(out/'execution-plan.json'))
     plan.update(deadlineUtc=stamp(deadline),budgetSeconds=budget_seconds);write_json(plan_path,plan)
@@ -366,7 +372,7 @@ def finish(execution,output):
     original=read(source/'manifest.json',max_bytes=LIMIT)
     if sha(original)!=receipt['sourceManifestSha256']or read(root/'manifest.json',max_bytes=LIMIT)!=original:fail('LAYOUT_MANIFEST_CHANGED',str(root),'Unsealed exact base manifest required')
     base=load(original,max_nodes=16_000_000,max_depth=128);targets={t['path']:t for t in plan['targets']};assets={r['path']:r for r in native['assets']}
-    if set(targets)!=set(assets)or len(targets)!=50 or len(native.get('probes',[]))!=6:fail('LAYOUT_NATIVE_COVERAGE','$','Exact asset and representative behavior coverage required')
+    if set(targets)!=set(assets)or not targets or len(native.get('probes',[]))!=6:fail('LAYOUT_NATIVE_COVERAGE','$','Exact asset and representative behavior coverage required')
     for path,target in targets.items():
         row=assets[path];before=read(inside(source,path),max_bytes=LIMIT);after=read(inside(root,path),max_bytes=LIMIT)
         if sha(before)!=target['sha256']or row['beforeSha256']!=target['sha256']or row['afterSha256']!=sha(after)or row['guid']!=target['guid']or row['status']not in('saved-reopened-identity-and-geometry-verified','reused-prior-saved-native-evidence')or row['missingAfter']!=0:
@@ -394,7 +400,7 @@ def finish(execution,output):
     (archive/'source-manifest.json').write_bytes(original)
     choices={c['sourceId']:c for t in plan['targets']if not t['aggregate']for c in t['cases']};source_targets=[t for t in plan['targets']if not t['aggregate']]
     summary=dict(schemaVersion=1,status='native-layout-subset-verified',sourceManifestSha256=sha(original),executedPlanSha256=result['executedPlanSha256'],readbackSha256=sha(native_raw),
-                 sourcePrefabs=48,sourceComponents=len(choices),assets=50,reusedNativeAssets=native.get('reusedAssets',0),componentMappings=sum(len(r['mappings'])for r in assets.values()),sourceFrozenFilesVerified=len(base['files']),
+                 sourcePrefabs=len(source_targets),sourceComponents=len(choices),assets=len(assets),reusedNativeAssets=native.get('reusedAssets',0),componentMappings=sum(len(r['mappings'])for r in assets.values()),sourceFrozenFilesVerified=len(base['files']),
                  objectIdentity='All unrelated serialized native object IDs/types/script/owner identities preserved; exact retired-to-native local ID map in readback',
                  timing='Editor-native-forced-update',player='not_run',business='not_run',visualPixelParity='not_run',
                  probeLimitations=native.get('limitations',[]),
@@ -429,7 +435,7 @@ def finish(execution,output):
     base['nativeProjectFiles']=dict(count=len(files),bytes=sum(r['bytes']for r in files),excludes=['Library','Temp','Logs','UserSettings'])
     write_json(root/'manifest.json',base)
     delta=dict(summary,candidate=str(root),candidateManifestSha256=fingerprint(root/'manifest.json'),changes=changes,assetMappings=list(assets.values()))
-    write_json(out/'delta.json',delta);write_json(out/'finish-result.json',dict(status='frozen-layout-candidate',candidate=str(root),manifestSha256=delta['candidateManifestSha256'],files=len(files),changes=len(changes),assets=50,componentMappings=summary['componentMappings']))
+    write_json(out/'delta.json',delta);write_json(out/'finish-result.json',dict(status='frozen-layout-candidate',candidate=str(root),manifestSha256=delta['candidateManifestSha256'],files=len(files),changes=len(changes),assets=len(assets),componentMappings=summary['componentMappings']))
     return dict(status='frozen-layout-candidate',candidate=str(root),manifestSha256=delta['candidateManifestSha256'],changes=len(changes),report=str(out/'finish-result.json'))
 
 
@@ -446,7 +452,8 @@ def bundle(delta_directory,output):
     runtime=next(p for p in indexed if p.endswith('/IntrinsicGridLayoutGroup.cs'))
     retired={'Assets/Generated/Views/NativeFlowLayoutGroup.cs','Assets/Generated/Views/NativeFlowLayoutGroup.cs.meta'}
     wanted=set(assets)|{runtime}|retired;changes={r['path']:r for r in delta['changes']}
-    if not wanted<=set(changes)or len(assets)!=50:fail('LAYOUT_BUNDLE_COVERAGE','$','Exact 50 Prefabs, one runtime adapter and two retired files required')
+    mappings=sum(len(row['mappings'])for row in assets.values())
+    if not wanted<=set(changes)or not assets:fail('LAYOUT_BUNDLE_COVERAGE','$','Every audited Prefab, one runtime adapter and two retired files have to be among the changes')
     out=new_output(output,[root,delta_root]);payload=out/'payload';payload.mkdir();files=[];operations=[]
     def copy(relative,destination):
         source=inside(root,relative);record=indexed[relative]
@@ -464,12 +471,12 @@ def bundle(delta_directory,output):
     for relative in ['Analysis/Readback/layout-patch-readback.json','Analysis/Readback/layout-patch-summary.json','Docs/NATIVE-LAYOUT-PATCH.md','Docs/PROJECT-STRUCTURE.md']:
         copy(relative,'Evidence/'+relative)
     package=dict(schemaVersion=1,status='verified-layout-delta-not-applied',baseManifestSha256=delta['sourceManifestSha256'],candidateManifestSha256=delta['candidateManifestSha256'],
-        operations=operations,payload=files,sourcePrefabs=48,assets=50,componentMappings=189,reusedNativeAssets=delta.get('reusedNativeAssets',0),assetMappings=delta['assetMappings'],retiredScriptGuid=plan['flowScriptGuid'],
+        operations=operations,payload=files,sourcePrefabs=delta['sourcePrefabs'],assets=len(assets),componentMappings=mappings,reusedNativeAssets=delta.get('reusedNativeAssets',0),assetMappings=delta['assetMappings'],retiredScriptGuid=plan['flowScriptGuid'],
         requiredEnvironment=dict(unity=UNITY_EDITOR,ugui=UGUI_VERSION),retainedDependency='NativeLinearLayoutGroup and NativeChildLayoutGroup remain unchanged; do not delete their source file',
         guards=['Resolve exact existing asset GUIDs and old hashes; changed/manual content requires merge','Preserve all existing asset meta GUIDs and unrelated native component/object local IDs','Verify all legacy script GUID references and C# type users in the actual game before deleting the retired source/meta','Apply all coupled Prefabs and the IntrinsicGridLayoutGroup adapter together, then perform the game owner native compile/readback','This package contains no Library, original media pool or full project reimport; no game was modified'],
         limitations=delta.get('probeLimitations',[]),player='not_run',business='not_run',pixelParity='not_run')
     write_json(out/'adoption-manifest.json',package)
-    (out/'README.md').write_text('Verified native layout delta; not applied to any game.\n\n50 Prefabs + one runtime adapter, with two retired source/meta deletion instructions. Preserve existing meta GUIDs. Check each old SHA and all actual game references/type users before adoption; merge manual changes. Do not copy conversion helpers or warm caches into the game. SourceAttribution retains original code/license. Evidence is limited to native layout/identity and six representative Editor probes; source Label text/Player/business/pixel parity limits remain explicit. See adoption-manifest.json for exact paths, old/new hashes, actual component identity mappings and requirements.\n', newline="\n")
+    (out/'README.md').write_text('Verified native layout delta; not applied to any game.\n\n'+str(len(assets))+' Prefabs + one runtime adapter, with two retired source/meta deletion instructions. Preserve existing meta GUIDs. Check each old SHA and all actual game references/type users before adoption; merge manual changes. Do not copy conversion helpers or warm caches into the game. SourceAttribution retains original code/license. Evidence is limited to native layout/identity and six representative Editor probes; source Label text/Player/business/pixel parity limits remain explicit. See adoption-manifest.json for exact paths, old/new hashes, actual component identity mappings and requirements.\n', newline="\n")
     archive=out/'grea-recovery-native-layout-delta.zip'
     with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6)as zipped:
         for file in sorted(payload.rglob('*')):
@@ -482,5 +489,5 @@ def bundle(delta_directory,output):
                 digest=hashlib.sha256()
                 for chunk in iter(lambda:stream.read(1024**2),b''):digest.update(chunk)
             if digest.hexdigest()!=record['sha256']:fail('LAYOUT_BUNDLE_ARCHIVE',record['path'],'Archive bytes differ')
-    result=dict(status='verified-layout-delta-not-applied',archive=str(archive),archiveSha256=fingerprint(archive),archiveBytes=archive.stat().st_size,adoptionManifestSha256=fingerprint(out/'adoption-manifest.json'),operations=len(operations),payloadFiles=len(files),assets=50,componentMappings=189,candidateManifestSha256=delta['candidateManifestSha256'])
+    result=dict(status='verified-layout-delta-not-applied',archive=str(archive),archiveSha256=fingerprint(archive),archiveBytes=archive.stat().st_size,adoptionManifestSha256=fingerprint(out/'adoption-manifest.json'),operations=len(operations),payloadFiles=len(files),assets=len(assets),componentMappings=mappings,candidateManifestSha256=delta['candidateManifestSha256'])
     write_json(out/'bundle-result.json',result);return dict(result,report=str(out/'bundle-result.json'))

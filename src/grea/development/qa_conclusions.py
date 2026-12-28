@@ -63,6 +63,8 @@ def conclude(results, case, conclusion, reason, log):
         fail("QA_CONCLUSION", case, f"The case never ran; conclude the case it waited for: {row.get('dependency')}")
     if not failed(row):
         fail("QA_CONCLUSION", case, "The case did not fail in these results")
+    if not isinstance(row["finishedAt"], (int, float)) or isinstance(row["finishedAt"], bool):
+        fail("QA_CONCLUSION", "finishedAt", "The results give no time in seconds for this case; were they written by qa progression-suite?")
     mark = (row.get("classification") or {}).get("signature") or {}
     entry = dict(case=case, failedAt=row["finishedAt"], conclusion=conclusion, reason=reason.strip(),
                  concludedUtc=datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),

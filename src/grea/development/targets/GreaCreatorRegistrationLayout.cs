@@ -105,6 +105,9 @@ File.WriteAllText(Path.Combine(output, newType + ".cs"), Rename(main, renames).T
 foreach (var (partition, placements) in byFamily.OrderBy(pair => pair.Key, StringComparer.Ordinal))
 {
     var wrapper = header!.Replace("partial class " + oldType, "partial class " + newType, StringComparison.Ordinal);
+    // One brace for the class, and one for each namespace with a body around it; there may be none.
+    var braces = CSharpSyntaxTree.ParseText(wrapper).GetRoot().DescendantTokens().Where(token => !token.IsMissing).ToArray();
+    var open = braces.Count(token => token.IsKind(SyntaxKind.OpenBraceToken)) - braces.Count(token => token.IsKind(SyntaxKind.CloseBraceToken));
     var groups = new List<List<string>> { new List<string>() };
     int current = 0;
     foreach (var placement in placements)
@@ -126,7 +129,7 @@ foreach (var (partition, placements) in byFamily.OrderBy(pair => pair.Key, Strin
     for (var index = 0; index < groups.Count; index++)
     {
         var suffix = groups.Count == 1 ? "" : "." + (index + 1).ToString("00");
-        var candidate = wrapper + "\n" + string.Concat(groups[index]) + "}\n}\n";
+        var candidate = wrapper + "\n" + string.Concat(groups[index]) + string.Concat(Enumerable.Repeat("}\n", open));
         var errors = CSharpSyntaxTree.ParseText(candidate).GetDiagnostics().Where(item => item.Severity == DiagnosticSeverity.Error).ToArray();
         if (errors.Length > 0)
             throw new InvalidDataException("Invalid partition " + partition + " " + errors[0]);

@@ -41,14 +41,11 @@
 
 ### 框架与消费者
 
-三个 UPM 包（GREA 安装根目录资源 `tools/unity/framework/packages`；实际参数先用 `describe-tool`/工具 `--help` 核对）分别承担 Foundation、uGUI 与 Editor。五层 Domain/Gameplay/Presentation/Services/Bootstrap 是业务职责，不是五个通用库；公共包不引用项目业务。
+一个 UPM 包 `com.grea.framework`（GREA 安装根目录资源 `tools/unity/framework/packages`；实际参数先用 `describe-tool`/工具 `--help` 核对），里面分 Foundation、uGUI 与 Editor 三部分。五层 Domain/Gameplay/Presentation/Services/Bootstrap 是业务职责，不是五个通用库；公共包不引用项目业务。
 
 自有可执行示例在 GREA 安装根目录 `tools/unity/templates/framework-samples/`：数值战斗检验待领奖/重复领取，网格益智检验取消/失败保存，两者分别核重开与布局；Counter 装配示例保留在 `tools/unity/templates/counter-composition/`。这些是可选资产样例，实际项目仍按本次批准入口验收，不据历史样例声称复杂背包、Buff或商业广告已实现。
 
-```sh
-python scripts/testing/prepare-unity-framework.py --help
-python scripts/testing/build-framework-sample.py --help
-```
+样例工程的搭建脚本只在 GREA 仓库里，安装包不带。
 
 ### 有限原生制作与退出检查
 

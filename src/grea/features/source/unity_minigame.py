@@ -399,7 +399,17 @@ def run_converter(folder, report, rows, out, budget):
         message = json.loads(message).get("message", message) if message.startswith("{") else message
     except ValueError:
         message = ""
-    return dict(reason=message[:1000] or "转换没有完成，原因见 " + str(out / "stderr.log"))
+    return dict(reason=message[:1000] or _provider_error(out / "out/ProviderExport/export.json")
+                or "转换没有完成，原因见 " + str(out / "receipt.json"))
+
+
+def _provider_error(journal):
+    """The words of the exporter itself, when it was the part that stopped."""
+    try:
+        message = (json.loads(journal.read_bytes()).get("error") or {}).get("message")
+    except (OSError, ValueError):
+        return None
+    return f"导出工具没有完成：{message}（{journal}）" if message else None
 
 
 def merge_batches(folder, done, out):

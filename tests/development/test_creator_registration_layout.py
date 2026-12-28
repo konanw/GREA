@@ -44,6 +44,26 @@ public sealed partial class Registration {
             self.assertIn('"identity", "MarketCard"', candidate.read_text())
             self.assertEqual((source / "Registration.cs").read_text(), original)
 
+    def test_a_class_outside_of_a_namespace_is_divided_too(self):
+        try:
+            dotnet = str(resolve("dotnet8", install=False))
+        except GreaError:
+            self.skipTest("The .NET 8 SDK is unavailable")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            source = root / "Input"
+            source.mkdir()
+            (source / "Shop.cs").write_text("public sealed partial class Shop { public static void Invoke() { Initialize_1_0(); } }\n")
+            (source / "Shop.Initializers_0000.cs").write_text('''public sealed partial class Shop {
+    private static void Initialize_1_0() { (Global.cc._RF).push(Module, "identity", "ShopWindow"); }
+}
+''')
+            (root / "families.json").write_text('[{"Prefix":"Shop","Directory":"Store"}]')
+            result = stage(source, "Shop", "Store", root / "families.json", root / "Out", {"dotnet": dotnet})
+            text = (Path(result["candidate"]) / "Store/ShopWindow/ShopWindow.g.cs").read_text()
+            self.assertEqual(text.count("{"), text.count("}"))
+            self.assertNotIn("namespace", text)
+
     def test_rejects_output_overlapping_unity_sources(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()

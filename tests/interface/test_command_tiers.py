@@ -110,3 +110,11 @@ def test_the_listing_is_printed_by_the_installed_entry_point():
     run = subprocess.run([sys.executable, "-m", "grea.cli", "commands"], capture_output=True, encoding="utf-8",
                          check=True)
     assert run.stdout == text() and not run.stderr
+
+
+def test_input_without_a_field_is_refused_in_words(tmp_path, capsys):
+    from grea.commands.interface import run_command
+    (tmp_path / "ledger.json").write_text('{"methods": []}', encoding="utf-8")
+    assert run_command("code", "bindings-index", ["--ledger", str(tmp_path / "ledger.json"), "--output", str(tmp_path / "out")]) == 2
+    told = json.loads(capsys.readouterr().out)
+    assert told["status"] == "error" and told["diagnostics"].startswith("The input has no 'mappings'")

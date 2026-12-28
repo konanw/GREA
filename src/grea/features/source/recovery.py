@@ -32,6 +32,12 @@ def _source_profile(value):
     raise ValueError("Expected a Creator 2.x/3.x source profile or a supported resource profile")
 
 
+def _sprite_frames(result):
+    """Counted by the operation, listed by it, or found among the assets by their type."""
+    listed = result.get("spriteFrames") or [row for row in result.get("assets") or [] if isinstance(row, dict) and row.get("kind") == "cc.SpriteFrame"]
+    return (result.get("counts") or {}).get("spriteFrames", len(listed))
+
+
 @actions.declare("plan-conversion-batches")
 def _plan_conversion_batches_parameters(sub):
     p = sub.add_parser("plan-conversion-batches", help="Partition a pinned Unity bundle graph into bounded conversion batches")
@@ -1325,7 +1331,7 @@ def _preflight(args, *, usage_parser):
         dict(
             status=result["status"],
             assets=result.get("counts", {}).get("assets", len(result.get("assets", []))),
-            spriteFrames=result.get("counts", {}).get("spriteFrames", len(result.get("spriteFrames", []))),
+            spriteFrames=_sprite_frames(result),
             diagnostics=len(result["diagnostics"]),
             report=str(args.out) + "/manifest.json",
         ),
@@ -1362,7 +1368,7 @@ def _inspect(args, *, usage_parser):
         dict(
             status=result["status"],
             assets=result.get("counts", {}).get("assets", len(result.get("assets", []))),
-            spriteFrames=result.get("counts", {}).get("spriteFrames", len(result.get("spriteFrames", []))),
+            spriteFrames=_sprite_frames(result),
             diagnostics=len(result["diagnostics"]),
             report=str(args.out) + "/manifest.json",
         ),
@@ -1384,8 +1390,8 @@ def _catalog(args, *, usage_parser):
     return (
         dict(
             status=result["status"],
-            assets=result.get("counts", {}).get("assets", len(result.get("assets", []))),
-            spriteFrames=result.get("counts", {}).get("spriteFrames", len(result.get("spriteFrames", []))),
+            assets=len(result["selection"]),
+            spriteFrames=_sprite_frames(result),
             diagnostics=len(result["diagnostics"]),
             report=str(args.out) + "/manifest.json",
         ),
@@ -1402,12 +1408,16 @@ def _normalize_parameters(sub):
 
 @actions.handle("normalize")
 def _normalize(args, *, usage_parser):
+    if Path(args.manifest).name == "manifest.json" and (Path(args.manifest).parent / "source-manifest.json").is_file():
+        from grea.recovery.sources.compiled import fail
+
+        fail("SOURCE_MANIFEST", str(args.manifest), "This is the list of files of the folder; pass source-manifest.json beside it")
     result = normalize(args.manifest, args.out)
     return (
         dict(
             status=result["status"],
             assets=result.get("counts", {}).get("assets", len(result.get("assets", []))),
-            spriteFrames=result.get("counts", {}).get("spriteFrames", len(result.get("spriteFrames", []))),
+            spriteFrames=_sprite_frames(result),
             diagnostics=len(result["diagnostics"]),
             report=str(args.out) + "/manifest.json",
         ),
@@ -1457,7 +1467,7 @@ def _plan(args, *, usage_parser):
         dict(
             status=result["status"],
             assets=result.get("counts", {}).get("assets", len(result.get("assets", []))),
-            spriteFrames=result.get("counts", {}).get("spriteFrames", len(result.get("spriteFrames", []))),
+            spriteFrames=_sprite_frames(result),
             diagnostics=len(result["diagnostics"]),
             report=str(args.out) + "/manifest.json",
         ),
@@ -1485,7 +1495,7 @@ def _export(args, *, usage_parser):
         dict(
             status=result["status"],
             assets=result.get("counts", {}).get("assets", len(result.get("assets", []))),
-            spriteFrames=result.get("counts", {}).get("spriteFrames", len(result.get("spriteFrames", []))),
+            spriteFrames=_sprite_frames(result),
             counts=result.get("counts", {}),
             diagnostics=len(result["diagnostics"]),
             report=str(args.out) + "/manifest.json",
@@ -1526,7 +1536,7 @@ def _verify(args, *, usage_parser):
         dict(
             status=result["status"],
             assets=result.get("counts", {}).get("assets", len(result.get("assets", []))),
-            spriteFrames=result.get("counts", {}).get("spriteFrames", len(result.get("spriteFrames", []))),
+            spriteFrames=_sprite_frames(result),
             diagnostics=len(result["diagnostics"]),
             report=str(args.out) + "/manifest.json",
         ),
@@ -1557,7 +1567,7 @@ def _handoff(args, *, usage_parser):
         dict(
             status=result["status"],
             assets=result.get("counts", {}).get("assets", len(result.get("assets", []))),
-            spriteFrames=result.get("counts", {}).get("spriteFrames", len(result.get("spriteFrames", []))),
+            spriteFrames=_sprite_frames(result),
             diagnostics=len(result["diagnostics"]),
             report=str(args.out) + "/manifest.json",
         ),
@@ -1580,7 +1590,7 @@ def _diff(args, *, usage_parser):
         dict(
             status=result["status"],
             assets=result.get("counts", {}).get("assets", len(result.get("assets", []))),
-            spriteFrames=result.get("counts", {}).get("spriteFrames", len(result.get("spriteFrames", []))),
+            spriteFrames=_sprite_frames(result),
             diagnostics=len(result["diagnostics"]),
             report=str(args.out) + "/manifest.json",
         ),

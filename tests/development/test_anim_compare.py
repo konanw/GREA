@@ -184,6 +184,16 @@ def write_capture(folder, frames, fps, track):
         (folder / f"state-{frame['index']:05d}.json").write_text(json.dumps(frame))
 
 
+def test_starting_values_in_statements_of_their_own_are_kept(tmp_path):
+    script = tmp_path / "Shop.js"
+    script.write_text("""cc.Class({ open() { this.other.opacity = 9; this.node.setScale(0.5); this.node.opacity = 0;
+        cc.tween(this.node).to(0.2, { opacity: 255 }).start(); },
+      shut() { this.node.x = 7; this.play(); cc.tween(this.node).to(0.2, { x: 0 }).start(); } })""", encoding="utf-8")
+    anim_tweens.run([str(script)], str(tmp_path / "out"))
+    found = {row["method"]: row["initial"] for row in json.loads((tmp_path / "out/anim-tweens.json").read_text(encoding="utf-8"))["chains"]}
+    assert found == {"open": {"scale": 0.5, "opacity": 0.0}, "shut": {}}  # What happens after play() is not known
+
+
 def test_compare_alignment_deviation_timing_and_plots(tmp_path):
     document = build(clip(), fps=30, sprite_names={'u-a': 'icon_a', 'u-b': 'icon_b'})
     reference = tmp_path / 'ref.json'

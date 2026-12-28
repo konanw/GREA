@@ -104,6 +104,19 @@ class ResourceTests(unittest.TestCase):
         with self.assertRaises(DevelopmentError):
             validate_step(invalid)
 
+    def test_the_command_shows_the_paths_of_an_import_step(self):
+        import json
+        from types import SimpleNamespace
+        from grea.features.asset.development import _resource
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            (root / "Game/Assets/Art").mkdir(parents=True)
+            (root / "Game/Assets/Art/Leaf.png").write_bytes(b"leaf")
+            (root / "step.json").write_text(json.dumps(dict(kind="resource.import", assetPath="Assets/Art/Leaf.png", importerType="TextureImporter", settings={"m_IsReadable": True})), encoding="utf-8")
+            told = _resource(SimpleNamespace(action="validate-step", project=str(root / "Game"), spec=str(root / "step.json")))
+        self.assertEqual(told["status"], "ok")
+        self.assertIn("Assets/Art/Leaf.png.meta", told["paths"]["writes"])
+
     def test_v1_atlas_blocks_only_v2_migration_modes(self):
         with tempfile.TemporaryDirectory() as directory:
             project=Path(directory); assets=project / "Assets/UI"; assets.mkdir(parents=True)

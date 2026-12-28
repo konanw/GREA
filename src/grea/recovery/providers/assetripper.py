@@ -111,7 +111,7 @@ def export(source,executable,output,budget_seconds=600,dependencies=None,bulk=Fa
                 match=re.search(r'http://127\.0\.0\.1:([0-9]+)',text)
                 if match:endpoint=match.group();break
                 time.sleep(.1)
-            if endpoint is None:raise TimeoutError('Provider startup exceeded budget')
+            if endpoint is None:raise TimeoutError(f'Provider startup exceeded budget: no address after {round(time.monotonic()-start)} s of {budget_seconds} s; see console.log and provider.log beside export.json')
             opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
             def request(route,form=None):
                 remaining=deadline-time.monotonic()-10

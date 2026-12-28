@@ -69,3 +69,10 @@ def test_only_a_failure_of_the_case_itself_can_be_concluded(tmp_path):
     with pytest.raises(DevelopmentError):  # A damaged file is reported, never replaced.
         qa_conclusions.conclude(path, "bad", "defect", "x", log)
     assert "case" in log.read_text()
+
+
+def test_a_time_in_words_is_refused_before_anything_is_written(tmp_path):
+    path = results(tmp_path / "run", ("shop", "failed", "consistent", "2026-01-05T10:00:00Z"))
+    with pytest.raises(DevelopmentError):
+        qa_conclusions.conclude(path, "shop", "defect", "covered", tmp_path / "log.json")
+    assert not (tmp_path / "log.json").exists()

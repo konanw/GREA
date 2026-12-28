@@ -21,7 +21,7 @@ from grea.host.provider_tools import executable_or_install, go_environment, reso
 RETIRED = {
     "module-generate": "A framework project is one game module; add features as packages (see the scaffold from `grea server generate`).",
     "module-plan": "A framework project is one game module; plan feature work with `grea server rewrite-plan` or in code.",
-    "compose-plan": "Use `grea server stack --project <Server> --profile single|distributed` to write Compose files for a framework project.",
+    "compose-plan": "Use `grea server stack --project <Server> --package ./cmd/<name>`; it writes the Compose files of a framework project for the single and the distributed profile.",
     "migration-plan": "Framework migrations are versioned in code; run `<server binary> check -config <file>` to list pending ones.",
     "migration-state": "Run `<server binary> check -config <file>`; it lists pending migrations per owner.",
     "migration-apply": "Run `<server binary> migrate -config <file>` (the stack scripts do this before serving).",

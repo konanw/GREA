@@ -13,6 +13,7 @@ from importlib import import_module
 
 from grea.common import GreaError
 from grea.contracts.command import Command, core_parser, leaves, CommandResult
+from grea.kernel.errors import said
 
 
 class DevelopmentParser(argparse.ArgumentParser):
@@ -39,7 +40,7 @@ def recovery_result(arguments, operation, parser):
         return CommandResult(exit_code=2, diagnostics=json.dumps(diagnostic, ensure_ascii=False),
                              error=structured_error)
     except (ParseError, OSError, ValueError, KeyError, TypeError, IndexError, RecursionError) as error:
-        diagnostic = dict(status="error", code=getattr(error, "code", "INPUT_ERROR"), message=str(error))
+        diagnostic = dict(status="error", code=getattr(error, "code", "INPUT_ERROR"), message=said(error))
         if hasattr(error, "byte_budget"):
             diagnostic["byteBudget"] = error.byte_budget
         return CommandResult(exit_code=2, diagnostics=json.dumps(diagnostic, ensure_ascii=False))
@@ -114,8 +115,8 @@ def printed_result(operation):
         except SystemExit as error:
             code = error.code if isinstance(error.code, int) else int(error.code is not None)
             diagnostic = error.code if isinstance(error.code, str) else ""
-        except (OSError, ValueError, RuntimeError) as error:
-            code, diagnostic = 2, str(error)
+        except (OSError, ValueError, RuntimeError, KeyError) as error:
+            code, diagnostic = 2, said(error)
         output.seek(0)
         body = output.read()
     try:

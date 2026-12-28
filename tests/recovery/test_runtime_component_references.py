@@ -84,3 +84,12 @@ def test_the_importer_links_after_the_runtime_binding():
     step = (TARGETS / refs.SCRIPT).read_text()
     # Only empty fields are filled, and only with a native the field's type accepts.
     assert "objectReferenceValue) continue" in step and "fieldType.IsInstanceOfType(native)" in step
+
+
+def test_without_an_editor_the_candidate_stays_as_it_is(tmp_path):
+    root = project(tmp_path, False)
+    (tmp_path / "plan.json").write_text("{}")
+    before = sorted(path.name for path in root.rglob("*"))
+    with pytest.raises(Exception, match="UNITY_EDITOR_MISSING"):
+        refs.link(root, tmp_path / "plan.json", tmp_path / "missing/Unity", tmp_path / "out", dry_run=True)
+    assert sorted(path.name for path in root.rglob("*")) == before and not (tmp_path / "out").exists()

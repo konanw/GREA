@@ -177,6 +177,14 @@ class Gameplay(unittest.TestCase):
         # The objects of this sample are empty; what could not be read is said, and the code strings are still there.
         self.assertTrue(any("没有读出" in row["item"] for row in document["coverage"]), document["coverage"])
 
+    def test_a_package_that_is_one_bundle_is_read(self):
+        package = self.root / "shop"  # config.json, import and native lie at the top
+        samples.shutil.copytree(Path(__file__).parents[3] / "examples/cocos-shop", package)
+        scan = grea("analyze", "scan-package", "--source", package, "--output", self.root / "scan")
+        receipt = grea("analyze", "gameplay-evidence", "--source", package, "--analysis", scan["result"]["analysis"], "--output", self.root / "gameplay")
+        document = json.loads(Path(receipt["result"]["gameplay"]).read_text(encoding="utf-8"))
+        self.assertGreater(document["texts"]["total"], 0, receipt)
+
     def evidence(self):
         package, cache, screens, configs = samples.gameplay_game(self.root / "game")
         scan = grea("analyze", "scan-package", "--source", package, "--remote", cache, "--output", self.root / "scan")
