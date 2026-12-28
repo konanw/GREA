@@ -757,6 +757,42 @@ uv run grea project scene-check --budget ./MyUnityProject/scene-budget.json --me
 
 The report shows a picture of every view and a map of its layers: the more see-through things lie over each other, the redder it is, so the costly spot is easy to see. Numbers from a computer do not count as results for a phone. See [scene budgets](../../plugin/skills/grea-develop/references/3D场景体检和画面预算.md) (in Chinese) for how to choose the limits and the views.
 
+## Bring a 3D scene from a web page into Unity
+
+A scene built with three.js on a web page shows every change after a reload. When it is settled, two commands make a Unity scene of it. Once everything has loaded, the page has to set `window.greaScene = { THREE, scene, camera, renderer }`. All files that it uses belong in one folder:
+
+```sh
+uv run grea asset web-scene-read --site ./garden --output outputs/garden
+uv run grea asset web-scene-import --read outputs/garden --project ./MyUnityProject --name Garden --unity-editor /path/to/Unity --output outputs/garden-import
+```
+
+The first command reads the meshes, places, textures, lights and material code in an invisible browser. It lists whatever would look different in Unity; change the page and read it again. The second one puts the scene into `Assets/WebScenes/Garden/` and takes pictures from the same places. Open `outputs/garden-import/compare/index.html`: the page is on the left, Unity on the right.
+
+After a change to the page, run both again. The GUIDs of the assets stay the same, and files that somebody changed in Unity are not overwritten. Characters, points of light and post-processing are not brought along. See [building a 3D scene on a web page](../../plugin/skills/grea-develop/references/网页搭3D场景再搬进Unity.md) (in Chinese) for how to write the page and which materials work.
+
+## Show samples at one address
+
+Scenes, pictures, sounds and recordings go into the same gallery, which a phone can open too:
+
+```sh
+uv run grea evidence gallery-put --gallery ./gallery --id garden --title Garden --source ./garden --state look
+uv run grea evidence gallery-serve --gallery ./gallery --network
+uv run grea evidence gallery-list --gallery ./gallery
+```
+
+Whoever looks can accept or return a sample and write a sentence (the page is in Chinese). The verdict counts only for the version that was seen, and `gallery-list` names samples whose original has changed since. Use `--network` only in a network you trust: there is no encryption, and everybody who has the address can look.
+
+## Bring files that Git ignores to another working copy
+
+When pictures and models stay out of Git, a merge brings only the code. After merging the code, make a list on the receiving side first, then add `--apply` to copy:
+
+```sh
+uv run grea project hand-over --from ../town-copy --project . --path Assets/Art/Town --output ../town-list
+uv run grea project hand-over --from ../town-copy --project . --path Assets/Art/Town --output ../town-files --apply
+```
+
+If the code is not merged yet, a GUID already belongs to another file, or a different file would be replaced, the command stops, gives the reason and changes nothing.
+
 ## Manage configuration tables
 
 Write a schema that gives the type and range of each field; see [`shop.schema.json`](../../examples/config/shop.schema.json). Then check the data. Errors name the exact position. The sample data contains a wrong price on purpose:

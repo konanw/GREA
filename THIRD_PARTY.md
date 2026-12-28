@@ -101,6 +101,10 @@ FairyGUI 界面包的格式、布局和缓动规则参照 [FairyGUI-unity](https
 
 随游戏发布时须保留这两个库的许可通知。
 
+## 网页场景
+
+`grea asset web-scene-read` 读取使用者自己的 three.js 页面，不携带也不下载 three.js。`src/grea/development/web_scene/shader.js` 里和 three.js 内置着色片段同名的几段，按 [three.js](https://github.com/mrdoob/three.js)（MIT，Copyright © 2010-2026 three.js authors）的公式写成，使读出的画面一致。
+
 ## JavaScript 行为对照测试
 
 TC39 Test262 的测试和 harness 保留原始字节和版权声明。维护仓库的 `tests/recovery/code/js/test262/manifest.json` 记录选取文件的上游 Git 修订和 SHA-256，完整许可随插件提供。[Test262 许可](licenses/test262/LICENSE) · [上游项目](https://github.com/tc39/test262)

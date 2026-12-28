@@ -215,6 +215,8 @@ def declared_commands():
     yield from audio_routing_commands()
     from .unity_curves import commands as curve_commands
     yield from curve_commands()
+    from .web_scene import commands as web_scene_commands
+    yield from web_scene_commands()
     from .unity_scenes import command as scene_command
     yield scene_command()
     from .unity_scene_source import command as prepare_scene_command

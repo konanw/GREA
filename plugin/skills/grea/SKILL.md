@@ -32,6 +32,7 @@ GREA 维护来源恢复、工程采用、验证和发布工具；具体业务与
 - 要从 Unity 或团结资源包取出全部素材，用 `grea source export-unity-assets`；要在大量导出文件里找、看和取用，用 `grea asset index-assets`、`search-assets`、`preview-assets`、`take-assets`，见[资源制品与规则检查工具](references/资源制品与规则检查工具.md)。
 - 从合并、打包到整套验收，用 `grea workflow acceptance` 一条命令跑完，断了用 `run-resume` 接着跑，只看没过的。
 - 做 3D 场景、角色或特效时先定画面预算，每次合并跑 `grea project scene-check`，超了当场改；跑起来的开销用 `grea qa progression-suite --scene-budget` 一眼一眼量。
+- 新做 3D 场景可以先用 three.js 在网页里搭，用户点头后用 `grea asset web-scene-read`、`web-scene-import` 做成 Unity 场景；样品放进 `grea evidence gallery-serve` 的固定网址给用户看。
 - 一段测试里要有几个玩家，互相看、互相等、一起打、断线再回来：清单用例写 `players`；要一批机器人试玩测试服或量节奏：`grea server players-live`、`players-fast`。
 - 从 Unity 工程出微信小游戏包，用 `grea build weixin-export`；在本机的开发者工具里看它能不能启动，用 `grea build weixin-run`。
 - 服务端上线以后查玩家、补发、公告、封禁和对账，用部署包里的 `ops.py admin`；想知道真人多久到哪一步、停在哪，用 `grea server calibrate`。
