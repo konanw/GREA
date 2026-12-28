@@ -1,0 +1,12 @@
+{
+  "id": "fixture-record",
+  "phase": "operate",
+  "steps": [
+    {"root": "MainWindow", "label": "打开商店", "click": "@商店", "observe": "ShopWindow", "visible": ["GoodsList"], "captureViewport": true},
+    {"root": "ShopWindow", "label": "购买礼包 3", "click": "BuyButton", "within": "GoodsItem", "itemText": "礼包 3", "observe": "ConfirmPopup", "text": ["确定"]},
+    {"root": "ConfirmPopup", "label": "确认", "click": "m_btnOk", "waitClosed": true},
+    {"root": "ShopWindow", "label": "已售罄", "text": ["已售罄：礼包 3"], "captureViewport": true},
+    {"root": "ShopWindow", "label": "关闭商店", "click": "CloseButton", "waitClosed": true},
+    {"root": "MainWindow", "label": "回到主界面", "text": ["商店"]}
+  ]
+}

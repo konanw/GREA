@@ -6,6 +6,7 @@ are resolved to asset paths through the ``.meta`` files. Shared by the interface
 art inventory, which both need "which pictures does this window use".
 """
 
+import json
 import os
 import re
 from collections import Counter
@@ -148,6 +149,34 @@ def read_prefab(path, scripts=None):
                 rect=root in rects if root is not None else False, size=list(rect["size"]) if rect and rect["size"] else None,
                 stretch=stretch, nodes=len(names), components=dict(components), pictures=dict(pictures),
                 nested=dict(nested), texts=texts[:200], emptyImages=empty_images, imagePictures=dict(image_pictures))
+
+
+def node_paths(path):
+    """(paths of the nodes below the root, whether nested Prefabs hide further nodes)."""
+    names, fathers, owners, nested = {}, {}, {}, False
+    for klass, ident, stripped, body in _objects(Path(path).read_text(encoding="utf-8", errors="replace")):
+        nested |= klass == PREFAB_INSTANCE
+        if stripped:
+            continue
+        if klass == GAME_OBJECT:
+            match = NAME.search(body)
+            value = match[1].strip() if match else ""
+            try:  # Unity writes other than Latin letters as \uXXXX between double quotes.
+                names[ident] = json.loads(value) if value.startswith('"') else _text(value)
+            except ValueError:
+                names[ident] = _text(value)
+        elif klass in (RECT_TRANSFORM, TRANSFORM):
+            father, owner = FATHER.search(body), OWNER.search(body)
+            fathers[ident], owners[ident] = father[1] if father else "0", owner[1] if owner else "0"
+    paths = set()
+    for ident in fathers:
+        way, at = [], ident
+        while fathers.get(at, "0") != "0" and len(way) < 512:
+            way.append(names.get(owners[at], ""))
+            at = fathers[at]
+        if way:
+            paths.add("/".join(reversed(way)))
+    return paths, nested
 
 
 def picture_uses(text):

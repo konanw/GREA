@@ -25,6 +25,8 @@
 | [unity-report.schema.json](unity-report.schema.json) | JSON Schema | 静态检查结果；通过不等于已运行 Unity |
 | [unity-capabilities.json](unity-capabilities.json) | 能力目录 | 声明支持组合与具名参考工程证据；不是 JSON Schema，也不把参考工程结果套到任意项目 |
 
+`port-plan`、`port-inventory-rules` 和 `port-run` 三份 Schema 属于按系统重写流程，由 `src/grea/contracts/port.py` 生成，用法见[以原版为参照按系统重写](../plugin/skills/grea-develop/references/以原版为参照按系统重写.md)。
+
 运行时导入 Python 定义。导出文件供外部集成和人工查阅，各 Schema 和目录均保留稳定文件名与各自的计划语义。
 
 ```sh

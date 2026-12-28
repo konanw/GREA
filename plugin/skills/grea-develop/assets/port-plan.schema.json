@@ -1,0 +1,323 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "grea-port-plan/1",
+  "type": "object",
+  "required": [
+    "contract",
+    "project",
+    "pilots",
+    "systems"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contract": {
+      "const": "grea-port-plan/1"
+    },
+    "note": {
+      "type": "string",
+      "maxLength": 4000
+    },
+    "project": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "pilots": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+      },
+      "uniqueItems": true,
+      "maxItems": 500,
+      "minItems": 2
+    },
+    "switchFile": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "stepsExtension": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "rules": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+        "forbidden": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "uniqueItems": true,
+          "maxItems": 20000
+        },
+        "allowed": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "pattern",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "pattern": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              }
+            }
+          }
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "uniqueItems": true,
+          "maxItems": 20000
+        },
+        "reworkLimit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      }
+    },
+    "compare": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+        "ignoreMessages": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "uniqueItems": true,
+          "maxItems": 20000
+        },
+        "ignoreFields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "uniqueItems": true,
+          "maxItems": 20000
+        },
+        "ignoreState": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "uniqueItems": true,
+          "maxItems": 20000
+        },
+        "ignoreTexts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "uniqueItems": true,
+          "maxItems": 20000
+        },
+        "pictureChange": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "systems": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "title",
+          "phase"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "phase": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              {
+                "enum": [
+                  "later",
+                  "out"
+                ]
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "original": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "uniqueItems": true,
+            "maxItems": 20000
+          },
+          "characters": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "code": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "uniqueItems": true,
+            "maxItems": 20000
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "uniqueItems": true,
+            "maxItems": 20000
+          },
+          "config": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "uniqueItems": true,
+            "maxItems": 20000
+          },
+          "prefabs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "uniqueItems": true,
+              "maxItems": 20000
+            }
+          },
+          "spec": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "scenarios": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "uniqueItems": true,
+            "maxItems": 20000
+          },
+          "dependsOn": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+            },
+            "uniqueItems": true,
+            "maxItems": 500
+          },
+          "switch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          }
+        }
+      }
+    },
+    "versions": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "systems"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "systems": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+            },
+            "uniqueItems": true,
+            "maxItems": 500,
+            "minItems": 1
+          }
+        }
+      }
+    }
+  }
+}

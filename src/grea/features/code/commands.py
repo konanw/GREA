@@ -57,6 +57,8 @@ def declared_commands():
     yield class_shapes_command()
     from .legacy_rewrite import commands as rewrite_commands
     yield from rewrite_commands()
+    from .port import commands as port_commands
+    yield from port_commands()
     from .delift import command as delift_command
     yield delift_command()
     yield roundtrip_command()

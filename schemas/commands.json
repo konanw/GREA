@@ -14465,6 +14465,866 @@
     },
     {
       "module": "code",
+      "action": "port-check",
+      "usage": "usage: grea code port-check [-h] --plan PLAN [--system SYSTEM] [--report REPORT]",
+      "description": "Check specifications, scenarios, new code and Prefab nodes of a reimplementation, and that every file and message has one owner.",
+      "parameters": [
+        {
+          "name": "plan",
+          "flags": [
+            "--plan"
+          ],
+          "dest": "plan",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Plan of the reimplementation (port.json)"
+        },
+        {
+          "name": "system",
+          "flags": [
+            "--system"
+          ],
+          "dest": "system",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "Only this system (repeatable; default all with code)"
+        },
+        {
+          "name": "report",
+          "flags": [
+            "--report"
+          ],
+          "dest": "report",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Write all findings to this JSON file, relative to the plan"
+        }
+      ],
+      "exclusiveGroups": [],
+      "nextSteps": [
+        "Correct every finding. A justified exception goes into rules.allowed of the plan, with its reason."
+      ]
+    },
+    {
+      "module": "code",
+      "action": "port-compare",
+      "usage": "usage: grea code port-compare [-h] --original ORIGINAL --new NEW [--plan PLAN] [--original-state ORIGINAL_STATE] [--new-state NEW_STATE] --output OUTPUT",
+      "description": "Compare sent messages, window texts and final state of the original and the new client, and rank their pictures for a person.",
+      "parameters": [
+        {
+          "name": "original",
+          "flags": [
+            "--original"
+          ],
+          "dest": "original",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Run of the original: run.json or its directory"
+        },
+        {
+          "name": "new",
+          "flags": [
+            "--new"
+          ],
+          "dest": "new",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Run of the new client: run.json or its directory"
+        },
+        {
+          "name": "plan",
+          "flags": [
+            "--plan"
+          ],
+          "dest": "plan",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Plan of the reimplementation (port.json); its compare section names what may differ"
+        },
+        {
+          "name": "original-state",
+          "flags": [
+            "--original-state"
+          ],
+          "dest": "original_state",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "JSON with the save on the server after the run of the original, when the run itself has none"
+        },
+        {
+          "name": "new-state",
+          "flags": [
+            "--new-state"
+          ],
+          "dest": "new_state",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The same after the run of the new client; both or neither"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for comparison.json and the page with the pictures"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Both runs need the same scenario file, starting save and viewport."
+      ],
+      "nextSteps": [
+        "Open index.html and look at the pictures; they never decide the result."
+      ]
+    },
+    {
+      "module": "code",
+      "action": "port-inventory",
+      "usage": "usage: grea code port-inventory [-h] --source SOURCE --rules RULES [--project PROJECT] --output OUTPUT",
+      "description": "List the modules, messages, tables and prefabs of each system of the original, with everything no system claims, and draft the plan.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "JavaScript file of the original package, or a folder with such files (repeatable)"
+        },
+        {
+          "name": "rules",
+          "flags": [
+            "--rules"
+          ],
+          "dest": "rules",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "JSON with the modules of each system and the patterns of messages, tables and prefabs"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": ".",
+          "help": "Unity project written into the draft plan, relative to the plan (default .)"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for inventory.json and the draft port.json"
+        }
+      ],
+      "exclusiveGroups": [],
+      "inputs": [
+        "Published Creator scripts (Browserify table or System.register) and a rules file following schemas/port-inventory-rules.schema.json."
+      ],
+      "effects": [
+        "Reads the scripts as text and runs nothing of them. Writes only the new directory."
+      ],
+      "nextSteps": [
+        "Look through unassigned, shared and contestedMessages in inventory.json, correct the rules, then complete the draft port.json by hand."
+      ]
+    },
+    {
+      "module": "code",
+      "action": "port-mark",
+      "usage": "usage: grea code port-mark [-h] --plan PLAN --system SYSTEM --event {started,rework,compared,played,switched,reverted,resumed} [--evidence EVIDENCE] [--note NOTE] [--by BY] [--hours HOURS]",
+      "description": "Record the next step of a system; refused when an earlier step is missing, evidence is old or the pilots are not finished.",
+      "parameters": [
+        {
+          "name": "plan",
+          "flags": [
+            "--plan"
+          ],
+          "dest": "plan",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Plan of the reimplementation (port.json)"
+        },
+        {
+          "name": "system",
+          "flags": [
+            "--system"
+          ],
+          "dest": "system",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "System of the plan"
+        },
+        {
+          "name": "event",
+          "flags": [
+            "--event"
+          ],
+          "dest": "event",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "started",
+            "rework",
+            "compared",
+            "played",
+            "switched",
+            "reverted",
+            "resumed"
+          ],
+          "default": null,
+          "help": "What happened"
+        },
+        {
+          "name": "evidence",
+          "flags": [
+            "--evidence"
+          ],
+          "dest": "evidence",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "Passed comparison of a scenario, for compared (repeatable)"
+        },
+        {
+          "name": "note",
+          "flags": [
+            "--note"
+          ],
+          "dest": "note",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "What was seen or decided; needed for rework, played, reverted and resumed"
+        },
+        {
+          "name": "by",
+          "flags": [
+            "--by"
+          ],
+          "dest": "by",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Who played or decided, not the author of the code; needed for played and resumed"
+        },
+        {
+          "name": "hours",
+          "flags": [
+            "--hours"
+          ],
+          "dest": "hours",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Hours spent since the last event, for the estimate"
+        }
+      ],
+      "exclusiveGroups": [],
+      "effects": [
+        "Appends one event to the state file beside the plan."
+      ]
+    },
+    {
+      "module": "code",
+      "action": "port-play-client",
+      "usage": "usage: grea code port-play-client [-h] --address ADDRESS --scenario SCENARIO --start START --build BUILD [--plays {new,original}] [--adapter ADAPTER] [--plan PLAN] [--system SYSTEM] [--first-seconds FIRST_SECONDS] --output OUTPUT",
+      "description": "Play a step scenario on a new client that still runs the original's scripts for the systems not written again yet.",
+      "parameters": [
+        {
+          "name": "address",
+          "flags": [
+            "--address"
+          ],
+          "dest": "address",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Test port of the new client on this computer, http://127.0.0.1:PORT/"
+        },
+        {
+          "name": "scenario",
+          "flags": [
+            "--scenario"
+          ],
+          "dest": "scenario",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Step scenario, the same file the original played"
+        },
+        {
+          "name": "start",
+          "flags": [
+            "--start"
+          ],
+          "dest": "start",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Name of the save or account the run begins with"
+        },
+        {
+          "name": "build",
+          "flags": [
+            "--build"
+          ],
+          "dest": "build",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Version or digest of the Player"
+        },
+        {
+          "name": "plays",
+          "flags": [
+            "--plays"
+          ],
+          "dest": "plays",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "new",
+            "original"
+          ],
+          "default": "new",
+          "help": "original: the same program was started with the original windows and is the reference (default new)"
+        },
+        {
+          "name": "adapter",
+          "flags": [
+            "--adapter"
+          ],
+          "dest": "adapter",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "JavaScript of the project that also shows the new windows (repeatable)"
+        },
+        {
+          "name": "plan",
+          "flags": [
+            "--plan"
+          ],
+          "dest": "plan",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Plan of the reimplementation (port.json)"
+        },
+        {
+          "name": "system",
+          "flags": [
+            "--system"
+          ],
+          "dest": "system",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "System of the plan the run is evidence for; keeps the digest of its present code"
+        },
+        {
+          "name": "first-seconds",
+          "flags": [
+            "--first-seconds"
+          ],
+          "dest": "first_seconds",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 80,
+          "help": "Longest wait for the start of the game (default 80)"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for run.json and the pictures"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "--plan and --system go together."
+      ],
+      "inputs": [
+        "A running client that answers on its test port to the lines: js EXPRESSION, touch start|move|end X Y, shot, problems."
+      ]
+    },
+    {
+      "module": "code",
+      "action": "port-play-original",
+      "usage": "usage: grea code port-play-original [-h] --url URL --scenario SCENARIO --start START [--adapter ADAPTER] [--viewport VIEWPORT] [--scale SCALE] [--build BUILD] [--first-seconds FIRST_SECONDS] --output OUTPUT",
+      "description": "Play a step scenario on the original in an own background browser and record its messages, texts, pictures and state.",
+      "parameters": [
+        {
+          "name": "url",
+          "flags": [
+            "--url"
+          ],
+          "dest": "url",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Address of the original on this computer, http://127.0.0.1:PORT/"
+        },
+        {
+          "name": "scenario",
+          "flags": [
+            "--scenario"
+          ],
+          "dest": "scenario",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Step scenario, the same file the new client plays"
+        },
+        {
+          "name": "start",
+          "flags": [
+            "--start"
+          ],
+          "dest": "start",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Name of the save or account the run begins with; both runs have to name the same one"
+        },
+        {
+          "name": "adapter",
+          "flags": [
+            "--adapter"
+          ],
+          "dest": "adapter",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "JavaScript of the project that decodes messages, answers request steps and reads the state (repeatable)"
+        },
+        {
+          "name": "viewport",
+          "flags": [
+            "--viewport"
+          ],
+          "dest": "viewport",
+          "type": "_viewport",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": "750x1334",
+          "help": "Pixels of the pictures, WIDTHxHEIGHT (default 750x1334)"
+        },
+        {
+          "name": "scale",
+          "flags": [
+            "--scale"
+          ],
+          "dest": "scale",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 2,
+          "help": "Pixels per page unit (default 2)"
+        },
+        {
+          "name": "build",
+          "flags": [
+            "--build"
+          ],
+          "dest": "build",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Version or digest of the original; default is its address"
+        },
+        {
+          "name": "first-seconds",
+          "flags": [
+            "--first-seconds"
+          ],
+          "dest": "first_seconds",
+          "type": "float",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 80,
+          "help": "Longest wait for the start of the game (default 80)"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for run.json and the pictures"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Creator 3.x originals. The scenario uses steps, not cases or autoplay."
+      ],
+      "inputs": [
+        "A local web address that already serves the original and its server."
+      ],
+      "effects": [
+        "Starts one headless browser with its own empty profile and ends it. The browser resolves no name besides this computer."
+      ]
+    },
+    {
+      "module": "code",
+      "action": "port-read-player",
+      "usage": "usage: grea code port-read-player [-h] --log LOG --scenario SCENARIO --start START --build BUILD [--plan PLAN] [--system SYSTEM] [--state STATE] --output OUTPUT",
+      "description": "Turn the log of a Player that played a step scenario into a run that can be compared with the original.",
+      "parameters": [
+        {
+          "name": "log",
+          "flags": [
+            "--log"
+          ],
+          "dest": "log",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Log of the Unity Player that played the scenario with GreaStepRunner"
+        },
+        {
+          "name": "scenario",
+          "flags": [
+            "--scenario"
+          ],
+          "dest": "scenario",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Step scenario, the same file the original played"
+        },
+        {
+          "name": "start",
+          "flags": [
+            "--start"
+          ],
+          "dest": "start",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Name of the save or account the run begins with"
+        },
+        {
+          "name": "build",
+          "flags": [
+            "--build"
+          ],
+          "dest": "build",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Version or digest of the Player"
+        },
+        {
+          "name": "plan",
+          "flags": [
+            "--plan"
+          ],
+          "dest": "plan",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Plan of the reimplementation (port.json)"
+        },
+        {
+          "name": "system",
+          "flags": [
+            "--system"
+          ],
+          "dest": "system",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "System of the plan the run is evidence for; keeps the digest of its present code"
+        },
+        {
+          "name": "state",
+          "flags": [
+            "--state"
+          ],
+          "dest": "state",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "JSON with the save or server state after the run, instead of the one in the log"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for run.json and the pictures"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "--plan and --system go together.",
+        "Read the log right after the run: the digest kept is that of the code as it is now."
+      ]
+    },
+    {
+      "module": "code",
+      "action": "port-status",
+      "usage": "usage: grea code port-status [-h] --plan PLAN",
+      "description": "Show the stage of every system and version, whether the roll-out may continue, and an estimate from the hours of the pilots.",
+      "parameters": [
+        {
+          "name": "plan",
+          "flags": [
+            "--plan"
+          ],
+          "dest": "plan",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Plan of the reimplementation (port.json)"
+        }
+      ],
+      "exclusiveGroups": []
+    },
+    {
+      "module": "code",
+      "action": "port-version",
+      "usage": "usage: grea code port-version [-h] --plan PLAN --version VERSION --event {delivered,accepted,rejected} [--build BUILD] --note NOTE [--by BY] [--system SYSTEM]",
+      "description": "Hand finished systems to the user as one version, or record that the user accepted or rejected it.",
+      "parameters": [
+        {
+          "name": "plan",
+          "flags": [
+            "--plan"
+          ],
+          "dest": "plan",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Plan of the reimplementation (port.json)"
+        },
+        {
+          "name": "version",
+          "flags": [
+            "--version"
+          ],
+          "dest": "version",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Version of the plan"
+        },
+        {
+          "name": "event",
+          "flags": [
+            "--event"
+          ],
+          "dest": "event",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "choices": [
+            "delivered",
+            "accepted",
+            "rejected"
+          ],
+          "default": null,
+          "help": "Handed over, or the answer of the user"
+        },
+        {
+          "name": "build",
+          "flags": [
+            "--build"
+          ],
+          "dest": "build",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "What the user starts; needed for delivered"
+        },
+        {
+          "name": "note",
+          "flags": [
+            "--note"
+          ],
+          "dest": "note",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "For delivered what is new, how to try it and what is missing; otherwise the words of the user"
+        },
+        {
+          "name": "by",
+          "flags": [
+            "--by"
+          ],
+          "dest": "by",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "User who tried the version; needed for accepted and rejected"
+        },
+        {
+          "name": "system",
+          "flags": [
+            "--system"
+          ],
+          "dest": "system",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": [],
+          "help": "System that has to be done again, for rejected (repeatable)"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Every system of the version has to be switched and unchanged since it was played."
+      ],
+      "effects": [
+        "Appends one event to the state file beside the plan."
+      ]
+    },
+    {
+      "module": "code",
       "action": "postprocess",
       "usage": "usage: grea code postprocess [-h] --candidate CANDIDATE --expected-manifest EXPECTED_MANIFEST --selected-path SELECTED_PATH --task-file TASK_FILE --output OUT [--evidence-root EVIDENCE_ROOT] [--evidence-file EVIDENCE_FILE] [--codex CODEX] [--budget-seconds BUDGET_SECONDS] [--idle-seconds IDLE_SECONDS] [--prepare-only]",
       "description": "Explicit optional bounded Codex CLI pass over independent copies of selected generated C#",

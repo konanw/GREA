@@ -1,4 +1,5 @@
 using System.Collections;
+using GreaDevelopment.Steps;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -80,7 +81,12 @@ public sealed class FixtureShop : MonoBehaviour
         Destroy(template);
 
         popup = Panel(canvas, "ConfirmPopup", new Color(0, 0, 0, 0.7f));
-        Button(popup.transform, "m_btnOk", "确定", Vector2.zero, () => { popup.SetActive(false); StartCoroutine(SellLater(contentRect, pending)); });
+        Button(popup.transform, "m_btnOk", "确定", Vector2.zero, () =>
+        {
+            popup.SetActive(false);
+            GreaStepRunner.RecordMessage(true, "shop.buy", $"{{\"item\":{pending},\"count\":1}}");
+            StartCoroutine(SellLater(contentRect, pending));
+        });
         settle = Panel(canvas, "SettleWindow", new Color(0.25f, 0.35f, 0.25f));
         Button(settle.transform, "ContinueButton", "继续", Vector2.zero, () => settle.SetActive(false));
         shop.SetActive(false);
@@ -104,6 +110,8 @@ public sealed class FixtureShop : MonoBehaviour
         item.Find("BuyButton").gameObject.SetActive(false);
         status.text = "已售罄：礼包 " + index;
         status.gameObject.SetActive(true);
+        GreaStepRunner.RecordMessage(false, "shop.sold", $"{{\"item\":{index}}}");
+        GreaStepRunner.RecordState($"{{\"sold\":[{index}]}}");
     }
 
     GameObject Panel(Transform parent, string name, Color color)

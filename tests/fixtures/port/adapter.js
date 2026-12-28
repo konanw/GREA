@@ -1,0 +1,1 @@
+greaOriginal.state = () => shopState();
