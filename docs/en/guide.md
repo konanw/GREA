@@ -295,6 +295,14 @@ Useful options:
 
 Everything without a counterpart is listed in `Analysis/interface-gaps.json`, most often lists with pages, the list that a combo box opens, blend modes and skewed objects. The command returns `partial` when there are gaps. Code that opens the views, fills them and answers clicks is yours to write; the conversion covers the interface itself.
 
+To see how alike the result is, let FairyGUI's official Unity runtime draw the original and put each component beside its Prefab. The runtime does not come with GREA: get [FairyGUI-unity](https://github.com/fairygui/FairyGUI-unity) yourself and name its folder with `--runtime`:
+
+```sh
+uv run grea source compare-fairygui --source outputs/unpacked --project outputs/interface-project --runtime ../FairyGUI-unity --output outputs/interface-compare
+```
+
+`largest-differences.png` starts with the largest difference, the original at the left and the conversion at the right; the numbers lead to the rows of `comparison.json`. The command measures and sorts, it does not judge, and it does not compare animations or clicks. Early XML packages cannot be compared.
+
 2,382 components from five mini-game sources were built with Unity 6000.7.1f1 without a lost reference, and those whose atlases were complete were compared picture by picture with FairyGUI's own Unity version. It has not been checked on phones. The early XML packages were read with 6,040 packages and 10,420 components of one game, and nothing in them was unknown; one interface was built in Unity and looked at, but not compared with the original.
 
 ## Convert a LayaAir game to a Unity project

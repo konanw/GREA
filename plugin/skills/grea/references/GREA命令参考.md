@@ -488,6 +488,7 @@ Cut gameplay recordings into scenes and keep one steady keyframe per distinct sc
 | `assemble-package` | `--source` `--output` | `--remote…` |
 | `catalog` | `--source` `--source-profile` `--output` | — |
 | `cocos-modules` | `--input` `--output` `--adapter` | `--scope-only` `--expected-sha` |
+| `compare-fairygui` | `--source` `--project` `--output` | `--runtime` `--package…` `--unity-editor` `--top` `--budget-seconds` `--keep-project` |
 | `convert` | — | `--unity-system-fonts` `--native-unity-controls` `--source` `--format` `--layout` `--source-family` `--provider-python` `--asset-ripper` `--unity-editable-shaders` `--provider-budget-seconds` `--unity-object-value-limit` `--unity-container-value-limit` `--unity-texture-cache` `--unity-quarantine-invalid-textures` `--unity-dependency-manifest` `--unity-export-scope` `--unity-prepared-textures` `--unity-reuse-provider-export` `--unity-reuse-inspection` `--unity-code-evidence` `--unity-schema-manifest` `--code-source` `--module-contract` `--module-selectors` `--configuration-table` `--reuse-candidate` `--expected-candidate` `--numeric-code-contract` `--reuse-source-stages` `--input-set` `--target` `--package` `--out` `--resume` `--recipe` `--offline` `--namespace` `--source-profile` `--asset-index…` `--all-assets` `--dependency-source…` `--evidence-source…` `--bindings` `--animation…` `--native` `--native-out` `--unity-editor` `--native-budget-seconds` `--remote-manifest` `--remote-cache-root` `--acquisition-out` `--remote-budget-seconds` |
 | `convert-fairygui` | `--source` `--output` | `--package…` `--font…` `--unity-editor` `--budget-seconds` |
 | `convert-laya` | `--source` `--output` | `--name…` `--materials` `--unity-editor` `--budget-seconds` |
@@ -542,6 +543,29 @@ Put a game's packages and its downloaded Creator bundles into one source directo
 **下一步**
 
 - Convert the folder source/ with grea workflow to-project, which also runs this step itself with --remote.
+
+### `source compare-fairygui`
+
+Draw FairyGUI components with the official runtime and put them beside the converted Prefabs, sorted by the size of the difference.
+
+**条件**
+
+- Exit code 0: everything was drawn on both sides; 1: something failed, was skipped or ran out of time; 3: nothing could be compared.
+- It measures and sorts; it does not judge. share is the part of the drawn pixels that differ clearly. Texts always differ a little.
+- Still pictures only: animations, scrolling and touches are not compared.
+
+**输入产物**
+
+- Binary packages only: the official runtime does not read the XML packages of early editors.
+
+**副作用**
+
+- Draws every component at its own size, stretched, and on its other pages, in the background. Writes the pairs of pictures, a sheet of the largest differences and comparison.json.
+
+**下一步**
+
+- Look at largest-differences.png from the top; the numbers lead to the rows of comparison.json.
+- The pictures show the original game: keep them on this computer.
 
 ### `source convert`
 

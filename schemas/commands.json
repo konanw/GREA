@@ -36709,6 +36709,147 @@
     },
     {
       "module": "source",
+      "action": "compare-fairygui",
+      "usage": "usage: grea source compare-fairygui [-h] --source SOURCE --project PROJECT [--runtime RUNTIME] --output OUTPUT [--package NAME] [--unity-editor UNITY_EDITOR] [--top TOP] [--budget-seconds BUDGET_SECONDS] [--keep-project]",
+      "description": "Draw FairyGUI components with the official runtime and put them beside the converted Prefabs, sorted by the size of the difference.",
+      "parameters": [
+        {
+          "name": "source",
+          "flags": [
+            "--source"
+          ],
+          "dest": "source",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The unpacked directory that was converted; it is only read"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "dest": "project",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "The project convert-fairygui made and built; it is only read, Unity works in a copy"
+        },
+        {
+          "name": "runtime",
+          "flags": [
+            "--runtime"
+          ],
+          "dest": "runtime",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Local copy of FairyGUI-unity, the official runtime (https://github.com/fairygui/FairyGUI-unity). It does not come with GREA and is needed"
+        },
+        {
+          "name": "output",
+          "flags": [
+            "--output"
+          ],
+          "dest": "output",
+          "type": "str",
+          "required": true,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "New directory for the pictures and comparison.json"
+        },
+        {
+          "name": "package",
+          "flags": [
+            "--package"
+          ],
+          "dest": "package",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": true,
+          "default": null,
+          "help": "Name or id of a package to compare, repeatable. Default: all in the project"
+        },
+        {
+          "name": "unity-editor",
+          "flags": [
+            "--unity-editor"
+          ],
+          "dest": "unity_editor",
+          "type": "str",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": null,
+          "help": "Unity executable. Default: the installed supported version"
+        },
+        {
+          "name": "top",
+          "flags": [
+            "--top"
+          ],
+          "dest": "top",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 24,
+          "help": "How many of the largest differences go on the sheet"
+        },
+        {
+          "name": "budget-seconds",
+          "flags": [
+            "--budget-seconds"
+          ],
+          "dest": "budget_seconds",
+          "type": "int",
+          "required": false,
+          "nargs": null,
+          "repeatable": false,
+          "default": 1800,
+          "help": "Limit for the Editor run; what was drawn until then is still measured"
+        },
+        {
+          "name": "keep-project",
+          "flags": [
+            "--keep-project"
+          ],
+          "dest": "keep_project",
+          "type": "boolean",
+          "required": false,
+          "nargs": 0,
+          "repeatable": false,
+          "default": false,
+          "help": "Keep the copy of the project with the runtime in it, for looking into a difference"
+        }
+      ],
+      "exclusiveGroups": [],
+      "conditions": [
+        "Exit code 0: everything was drawn on both sides; 1: something failed, was skipped or ran out of time; 3: nothing could be compared.",
+        "It measures and sorts; it does not judge. share is the part of the drawn pixels that differ clearly. Texts always differ a little.",
+        "Still pictures only: animations, scrolling and touches are not compared."
+      ],
+      "inputs": [
+        "Binary packages only: the official runtime does not read the XML packages of early editors."
+      ],
+      "effects": [
+        "Draws every component at its own size, stretched, and on its other pages, in the background. Writes the pairs of pictures, a sheet of the largest differences and comparison.json."
+      ],
+      "nextSteps": [
+        "Look at largest-differences.png from the top; the numbers lead to the rows of comparison.json.",
+        "The pictures show the original game: keep them on this computer."
+      ]
+    },
+    {
+      "module": "source",
       "action": "convert",
       "usage": "usage: grea source convert [-h] [--unity-system-fonts {coretext}] [--native-unity-controls] [--source SOURCE] [--format {none,grea}] [--layout LAYOUT] [--source-family {auto,cocos,unity,laya,layaair,egret,eraget,custom,other}] [--provider-python PROVIDER_PYTHON] [--asset-ripper ASSET_RIPPER] [--unity-editable-shaders] [--provider-budget-seconds PROVIDER_BUDGET_SECONDS] [--unity-object-value-limit UNITY_OBJECT_VALUE_LIMIT] [--unity-container-value-limit UNITY_CONTAINER_VALUE_LIMIT] [--unity-texture-cache UNITY_TEXTURE_CACHE] [--unity-quarantine-invalid-textures] [--unity-dependency-manifest UNITY_DEPENDENCY_MANIFEST] [--unity-export-scope {reachable,all}] [--unity-prepared-textures UNITY_PREPARED_TEXTURES] [--unity-reuse-provider-export UNITY_REUSE_PROVIDER_EXPORT] [--unity-reuse-inspection UNITY_REUSE_INSPECTION] [--unity-code-evidence UNITY_CODE_EVIDENCE] [--unity-schema-manifest UNITY_SCHEMA_MANIFEST] [--code-source CODE_SOURCE] [--module-contract MODULE_CONTRACT] [--module-selectors MODULE_SELECTORS] [--configuration-table CONFIGURATION_TABLE] [--reuse-candidate REUSE_CANDIDATE] [--expected-candidate EXPECTED_CANDIDATE] [--numeric-code-contract NUMERIC_CODE_CONTRACT] [--reuse-source-stages REUSE_SOURCE_STAGES] [--input-set INPUT_SET] [--target {unity,unity6,unity-6000.7.1f1-ugui}] [--package] [--out OUT] [--resume RESUME] [--recipe RECIPE] [--offline] [--namespace NAMESPACE] [--source-profile PROFILE] [--asset-index ASSET_INDEX | --all-assets] [--dependency-source DEPENDENCY_SOURCE] [--evidence-source EVIDENCE_SOURCE] [--bindings BINDINGS] [--animation ANIMATION] [--native] [--native-out NATIVE_OUT] [--unity-editor UNITY_EDITOR] [--native-budget-seconds NATIVE_BUDGET_SECONDS] [--remote-manifest REMOTE_MANIFEST] [--remote-cache-root REMOTE_CACHE_ROOT] [--acquisition-out ACQUISITION_OUT] [--remote-budget-seconds REMOTE_BUDGET_SECONDS]",
       "description": "Convert local sources into an isolated project candidate. Expanded inputs default to 2048 MiB per batch and 128 MiB per package entry. An explicit input set can set its combined budget.",
