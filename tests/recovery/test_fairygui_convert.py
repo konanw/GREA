@@ -13,7 +13,7 @@ from PIL import Image
 from grea.commands.interface import route
 from grea.contracts.interface_packages import CONVERSION_DOCUMENT, PACKAGES_DOCUMENT
 from grea.recovery.fairygui.find import Source, listing, long_uuid
-from grea.recovery.fairygui.plan import GAPS, planned, summary
+from grea.recovery.fairygui.plan import GAPS, Builder, planned, summary
 from tests.recovery import fairygui_sample as sample
 from tests.recovery.fairygui_package import component, package, thing
 
@@ -72,6 +72,21 @@ class FindTests(Folder):
         self.assertEqual((document["status"], document["counts"]["missingPackages"], document["packages"][0]["atlases"][0]["found"]), ("partial", 1, False))
         self.assertEqual(sorted(row["item"] for row in document["packages"][0]["missingItems"]), ["btn0", "tab0"])
         self.assertEqual((len(document["duplicates"]), document["unreadable"][0]["file"]), (1, "damaged.bin"))
+
+    def test_a_picture_beyond_its_atlas_is_a_gap(self):
+        root = sample.write(self.folder)
+        with Image.open(root / "res/ui/Sample_atlas0.png") as atlas:
+            cut = atlas.crop((0, 0, 90, 128))
+        cut.save(root / "res/ui/Sample_atlas0.png")  # another file than the package was published with
+        source = Source(root)
+        found = next(row for row in source.packages.values() if row.package.name == "Sample")
+        item = next(iter(found.package.by_id.values()))
+        found.package.by_id["atlas0"] = dict(found.package.by_id.get("atlas0", item), size=[90, 128])
+        builder = Builder(source)
+        shown = {name: builder.piece(found, name) for name in found.package.sprites}
+        beyond = {name for name, row in found.package.sprites.items() if row["rect"][0] + row["rect"][2] > 90}
+        self.assertTrue(beyond)
+        self.assertEqual({name for name, row in shown.items() if row is None}, beyond)
 
 
 class PlanTests(Folder):

@@ -28,7 +28,9 @@ UNITY_MAGIC = (b"UnityFS\0", b"UnityWeb\0", b"UnityRaw\0", b"UnityWebData1.0")
 UNITY_VERSION = re.compile(rb"unityVersion[\"']?\s*[:=]\s*[\"'](\d+\.\d+\.\d+[a-z]\d+(?:c\d+)?)[\"']")
 UNITY_WEB = re.compile(r"\.unityweb(\.|$)")
 CREATOR_2 = ("cocos2d-js-min.js", "cocos2d-js.js", "libcocos2djs.so")
-OTHER_ENGINES = (("LayaAir", ("laya.core.js", "laya.core.min.js")), ("Egret", ("egret.js", "egret.min.js", "egret.web.min.js")))
+LAYA_FILES = ("laya.core.js", "laya.core.min.js")
+LAYA_CONTENT = (".lmat", ".lani", ".lh")  # an unpacked game without its code
+OTHER_ENGINES = (("Egret", ("egret.js", "egret.min.js", "egret.web.min.js")),)
 ASSUMED_2 = "cocos-2.4-bundle"
 PLUGIN = "creator-engine-plugin"  # the version of the engine plugin the mini game runs on
 
@@ -112,22 +114,35 @@ def _unity(evidence):
 
 def _minigame(source, evidence):
     """Identity of a Unity or Tuanjie mini game: its packages hold WebGL data or WebAssembly, or the code that loads them."""
+    version, facts = _inventory(source, UNITY_VERSION)
+    return dict(engine="unity", engineVersion=version, sourceProfile=None, basis="evidence", evidence=evidence[:5], **facts)
+
+
+def _laya(source, version, evidence):
+    """Identity of a LayaAir 2.x game."""
+    if version and not version.startswith(("1.", "2.")):
+        raise Stop("SOURCE_ENGINE_NOT_SUPPORTED", f"这是 LayaAir {version} 来源，流程命令只支持 LayaAir 2.x。", evidence=evidence[:5],
+                   next=["commands", "source", "convert-laya-game"])
+    return dict(engine="laya", engineVersion=version, sourceProfile=None, basis="evidence", evidence=evidence[:5], **_inventory(source)[1])
+
+
+def _inventory(source, pattern=None):
+    """(the first version that a script names, content identity) of a source."""
     inventory, version, count, size = hashlib.sha256(), None, 0, 0
     for name, raw in contents(source):
         count, size = count + 1, size + len(raw)
         inventory.update(_line(name, raw))
-        if version is None and name.endswith(".js") and (match := UNITY_VERSION.search(raw)):
+        if pattern and version is None and name.endswith(".js") and (match := pattern.search(raw)):
             version = match[1].decode()
-    return dict(engine="unity", engineVersion=version, sourceProfile=None, basis="evidence", evidence=evidence[:5], files=count, bytes=size,
-                sha256=inventory.hexdigest())
+    return version, dict(files=count, bytes=size, sha256=inventory.hexdigest())
 
 
 def _not_supported(engine, evidence):
-    return Stop("SOURCE_ENGINE_NOT_SUPPORTED", f"这是 {engine} 来源，流程命令暂时只支持 Cocos。",
+    return Stop("SOURCE_ENGINE_NOT_SUPPORTED", f"这是 {engine} 来源，流程命令暂时不支持。",
                 evidence=evidence, next=["commands", "source", "convert"])
 
 
-def _other_engine(source, remote):
+def _other_engine(source, remote, only=None):
     """Stop with the engine's name when only the code of the package tells it.
 
     A Unity mini game may keep all its data on a server: with its downloads given, its identity is returned."""
@@ -135,8 +150,10 @@ def _other_engine(source, remote):
     members = [SimpleNamespace(name=Path(name).name, location=name, read=lambda raw=raw: raw) for name, raw in files]
     found = engine_code.declared(members, [(name, raw.decode("utf-8", errors="replace")) for name, raw in files if name.endswith(".js")])
     for engine, label in (("unity", "Unity"), ("laya", "LayaAir"), ("egret", "Egret")):
-        if engine in found:
+        if engine in found and only in (None, engine):
             evidence = [location for location, _, _ in found[engine].evidence]
+            if engine == "laya":
+                return _laya(source, found[engine].version, evidence)
             if engine != "unity":
                 raise _not_supported(label, evidence)
             if remote:
@@ -324,6 +341,10 @@ def identify(source, source_profile=None, remote=False):
     for engine, markers in OTHER_ENGINES:
         if found := [name for name in markers if name in lower]:
             raise _not_supported(engine, found)
+    if found := [name for name in names if Path(name).name.lower() in LAYA_FILES]:
+        return _other_engine(source, remote, "laya") or _laya(source, None, found)
+    if found := [name for name in names if name.lower().endswith(LAYA_CONTENT)]:
+        return _other_engine(source, remote, "laya") or _laya(source, None, found)
     try:
         return _creator(source, names, source_profile, remote)
     except ParseError as error:

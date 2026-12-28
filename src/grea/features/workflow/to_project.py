@@ -1,7 +1,8 @@
 """Original package -> Unity project that opens: identify, assemble or prepare, convert, import, health check, report.
 
 A Creator package is converted directly; the assemble step runs only for a game in parts, with several packages or
-downloaded resources. A Unity or Tuanjie mini game follows the steps of ``unity_minigame``.
+downloaded resources. A Unity or Tuanjie mini game follows the steps of ``unity_minigame``, a LayaAir game those of
+``laya_game``.
 
 The flow fills in what a user otherwise computes by hand (source profile, manifest digest, time window, Editor path)
 and continues a failed import without repeating the conversion. It writes only below its own output directory.
@@ -24,7 +25,7 @@ from grea.recovery.sources.containers import fingerprint
 from ..analyze.remote import RemoteFiles
 from ..source.conversion_outcome import package_reason
 
-from . import unity_minigame
+from . import laya_game, unity_minigame
 from .background import launch
 from .editors import EDITOR_VERSION, Missing, declared_editor, find_editor, log_failure, missing_editor
 from .flow_runner import Flow, Outcome, Step, announce, blocked_result, issue, receipt_failure
@@ -38,6 +39,8 @@ WINDOW, CLOSING = timedelta(minutes=60), timedelta(minutes=2)
 DOCUMENT_BYTES, DOCUMENT_NODES = 1024 * 1024 * 1024, 50_000_000
 # Measured on one 0.8 GB package: 9 GB for the conversion and 38 GB for the imported project with its Library.
 SPACE = 60
+# A LayaAir game: 3.6 GB of downloads gave 20 GB for both copies of the project, and its Library as much again.
+SPACES = {"laya": 12}
 
 
 # -- steps -------------------------------------------------------------------------------------------------------
@@ -185,7 +188,7 @@ def check_command(flow, directory):
     return ["asset", "check-conversion", "--project", flow.outputs("import")["project"], "--output", directory / "output"]
 
 
-# Checks that need the source's Unity version or AssetBundles, which a Cocos source does not have.
+# Checks that need the source's Unity version or AssetBundles, which a Cocos or LayaAir source does not have.
 UNITY_SOURCE_CHECKS = ("fieldDefaults", "trimmedSprites")
 
 
@@ -203,8 +206,8 @@ def check_judge(receipt, flow, directory):
     follow_ups = [issue("HEALTH_" + name.upper(), "体检发现问题，处理方法见体检报告。",
                         count=data["checks"][name].get("files"), details=data["checks"][name].get("handledBy"))
                   for name in data["found"]]
-    # Content the project does not have leaves no work; inputs a Cocos source cannot give are not asked for.
-    omitted = UNITY_SOURCE_CHECKS if flow.source.get("engine") == "cocos" else ()
+    # Content the project does not have leaves no work; inputs the source cannot give are not asked for.
+    omitted = UNITY_SOURCE_CHECKS if flow.source.get("engine") in ("cocos", "laya") else ()
     unchecked = {name: reason for name, reason in unchecked.items()
                  if data["checks"][name].get("cause") != "no-content" and name not in omitted}
     if unchecked:
@@ -215,15 +218,18 @@ def check_judge(receipt, flow, directory):
     return Outcome("ok", outputs=outputs, follow_ups=follow_ups)
 
 
+ROUTES = {"unity": unity_minigame, "laya": laya_game}
+
+
 def step_ids(request, engine=None):
-    if engine == "unity":
-        return unity_minigame.STEPS
+    if engine in ROUTES:
+        return ROUTES[engine].STEPS
     return STEPS if request.get("assemble") else STEPS[1:]
 
 
 def steps(document=None):
-    if document and document["source"].get("engine") == "unity":
-        return unity_minigame.steps(source_unchanged, remote_state, check_judge)
+    if document and (route := ROUTES.get(document["source"].get("engine"))):
+        return route.steps(source_unchanged, remote_state, check_judge)
     assembled = bool(document and document["request"].get("assemble"))
     first = [Step("assemble", assemble_command, assemble_judge,
                   inputs=lambda flow: dict(sourceSha256=flow.source["sha256"], remote=remote_state(flow.request["remote"])),
@@ -257,12 +263,15 @@ def choose_editor(editor_path, stop_after, inferred):
     return editor
 
 
-def prepare_minigame(found, source, editor_path, stop_after, remote):
-    inferred = [dict(name="来源", value="Unity 小游戏 " + (found["engineVersion"] or "（版本由 prepare 步骤读出）"), basis=found["basis"],
-                     evidence=found["evidence"])]
+NAMES = {"unity": ("Unity 小游戏 ", "（版本由 prepare 步骤读出）"), "laya": ("LayaAir ", "2.x（小版本未知）")}
+
+
+def prepare_route(found, source, editor_path, stop_after, remote):
+    name, unknown = NAMES[found["engine"]]
+    inferred = [dict(name="来源", value=name + (found["engineVersion"] or unknown), basis=found["basis"], evidence=found["evidence"])]
     editor = choose_editor(editor_path, stop_after, inferred)
     return dict(flow=NAME, request=dict(source=str(source), editor=editor, stopAfter=stop_after, remote=[str(path) for path in remote]),
-                source=found, inferred=inferred, notVerified=unity_minigame.NOT_VERIFIED)
+                source=found, inferred=inferred, notVerified=ROUTES[found["engine"]].NOT_VERIFIED)
 
 
 def prepare(source, output, source_profile, editor_path, stop_after, remote=()):
@@ -277,8 +286,8 @@ def prepare(source, output, source_profile, editor_path, stop_after, remote=()):
     if problems := RemoteFiles(remote).problems:
         raise Stop("REMOTE_UNREADABLE", "下载的资源读不出：" + problems[0]["reason"] + "。", evidence=[problems[0]["path"]])
     found = identify(source, source_profile, bool(remote))
-    if found["engine"] == "unity":
-        return prepare_minigame(found, source, editor_path, stop_after, remote)
+    if found["engine"] in ROUTES:
+        return prepare_route(found, source, editor_path, stop_after, remote)
     inferred = [dict(name="来源", value="Cocos Creator " + (found["engineVersion"] or found["baseline"] + "（小版本未知）"),
                      basis=found["basis"], evidence=found["evidence"])]
     if found["sourceProfile"]:
@@ -295,8 +304,8 @@ def planned(document, output):
     """The commands a run would execute, with the values that only an earlier step can produce named in brackets."""
     request = document["request"]
     names = step_ids(request, document["source"]["engine"])
-    if document["source"]["engine"] == "unity":
-        return shown(names, unity_minigame.planned_commands(request, output, names), request["stopAfter"])
+    if route := ROUTES.get(document["source"]["engine"]):
+        return shown(names, route.planned_commands(request, output, names), request["stopAfter"])
     folder = {name: output / f"steps/{number:02d}-{name}/attempt-1/output" for number, name in enumerate(names, 2)}
     origin = str(folder["assemble"] / "source") if request.get("assemble") else request["source"]
     convert = ["grea", "source", "convert", "--source", origin, "--target", "unity6", "--output", str(folder["convert"])]
@@ -336,10 +345,10 @@ def run(args):
     if args.dry_run:
         return dict(contract=REPORT, flow=NAME, status="ok", greaVersion=__version__, run=str(output), dryRun=True,
                     product=dict(complete=False, path=None), inferred=document["inferred"], steps=planned(document, output),
-                    followUps=[], notVerified=NOT_VERIFIED, next=None), EXIT["ok"]
+                    followUps=[], notVerified=document["notVerified"], next=None), EXIT["ok"]
     existing = next(folder for folder in output.parents if folder.is_dir())
     size = document["source"]["bytes"] + sum(row[1] for row in remote_files(remote))
-    free, likely = shutil.disk_usage(existing).free, SPACE * size
+    free, likely = shutil.disk_usage(existing).free, SPACES.get(document["source"]["engine"], SPACE) * size
     if free < likely:
         announce(f"注意：剩余空间 {free / 1e9:.0f} GB，这个来源大约需要 {likely / 1e9:.0f} GB。")
     flow = Flow.create(output, document, steps(document))

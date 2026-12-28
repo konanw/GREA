@@ -9,6 +9,9 @@ audio and configuration tables are sorted into a readable layout with an index.
 The engine format notes are taken from the public MIT LayaAir sources
 (``layabox/LayaAir``); see ``model.py`` for the exact mesh layout. Nothing in the
 input is executed: every file is read as bytes and identified by its magic number.
+
+``game.py``, ``project.py`` and the modules they use turn a whole LayaAir 2.x game into native
+Unity assets instead: ``.lh``, ``.ls``, ``.lm``, ``.lani`` and ``.lmat`` with their materials and particles.
 """
 
 from .animation import LayaAnimationError, parse_clip

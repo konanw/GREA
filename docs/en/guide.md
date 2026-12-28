@@ -108,7 +108,7 @@ A cache only holds what was played. Unity counts are therefore marked as estimat
 
 The report also analyses the game's own code: the number and size of its classes, a list of systems derived from the class names, the network layer and the number of messages, the platform APIs and third-party libraries it calls, and the configs its code declares and downloads at run time (which of them the given material holds, and in what format). What the engine itself brings is named once, with the engine. The report states conclusions only; what was not covered is summed up at the end with the reason and the material that would cover it. How each conclusion was derived, and where its evidence is, stays in `analysis.json`.
 
-Unity and Cocos Creator are counted in full; LayaAir, Egret and Cocos2d-x are only identified for now. Unity counts come from the object tables of the asset files; when a file could not be read, they are marked as estimates. `scan-package` alone does not read object contents, so it reports the number of UI texts as unknown; the gameplay evidence below fills it in. Packages of the Tuanjie engine are recognised too.
+Unity, Cocos Creator and LayaAir 2.x are counted; Egret and Cocos2d-x are only identified for now. LayaAir has no list of its assets, so only the files in the package and in the downloads you give are counted, and the counts are marked as estimates. Unity counts come from the object tables of the asset files; when a file could not be read, they are marked as estimates. `scan-package` alone does not read object contents, so it reports the number of UI texts as unknown; the gameplay evidence below fills it in. Packages of the Tuanjie engine are recognised too.
 
 A WeChat mini game often keeps its engine inside `game.js`, or takes it from an engine plugin of the platform, and leaves its data on a server. The engine and its version are then read from the code and from `game.json` or `app-config.json`: `unityVersion` in the export settings for Unity and Tuanjie, the version in the engine code for Cocos Creator 2.x, LayaAir and Egret, and the declared plugin version when the package uses the Cocos or LayaAir engine plugin. For a Unity package that holds code but no asset data, the engine and version are reported, the counts are unknown and the status is `partial`. A version that the code does not state, or that is obfuscated, is reported as unknown rather than guessed.
 
@@ -296,6 +296,22 @@ Useful options:
 Everything without a counterpart is listed in `Analysis/interface-gaps.json`, most often lists with pages, the list that a combo box opens, blend modes and skewed objects. The command returns `partial` when there are gaps. Code that opens the views, fills them and answers clicks is yours to write; the conversion covers the interface itself.
 
 2,382 components from five mini-game sources were built with Unity 6000.7.1f1 without a lost reference, and those whose atlases were complete were compared picture by picture with FairyGUI's own Unity version. It has not been checked on phones. The early XML packages were read with 6,040 packages and 10,420 components of one game, and nothing in them was unknown; one interface was built in Unity and looked at, but not compared with the original.
+
+## Convert a LayaAir game to a Unity project
+
+This works for LayaAir 2.x. Put the decrypted main package and all subpackages into one folder and add the download cache:
+
+```sh
+uv run grea workflow to-project --source ./packages --remote ./gamecaches --output outputs/my-game
+```
+
+Interfaces, 3D models, animations, particles, maps, pictures, sounds, Spine and JSON tables all go into one project, which holds no LayaAir code. `--dry-run`, `--detach`, `run-resume` and the rest work as for a [Cocos package](#convert-a-cocos-package-to-unity). Spine data is upgraded to 4.3; install its runtime yourself under its own licence.
+
+Materials that the game made itself have no shader in Unity. They get a plain textured or lit material, so the picture looks flatter than the original. `grea source convert-laya-game --materials` lets you give the shaders; the `grea-recover` skill describes the format (in Chinese).
+
+Not converted: game code, LayaAir's own interfaces and skeletons, movements baked into pictures, LayaAir 3.x files, and assets that a game keeps in files of its own. Every gap is listed in the `Analysis` folder of the project.
+
+Two complete LayaAir 2.13 mini games (275 and 139 Prefabs) were converted with Unity 6000.7.1f1 without a lost reference. Only some pictures were looked at; they were not compared one by one with the original, and nothing was checked on phones.
 
 ## Convert a Unity package to a project
 

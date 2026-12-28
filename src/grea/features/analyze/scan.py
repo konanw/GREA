@@ -20,7 +20,7 @@ from grea import __version__
 from grea.contracts.analysis import CONTRACT
 from grea.kernel.asset_census import Census, LABELS, kind_of
 
-from . import android, cocos_files, engine_code, game_code, js_values, unity_files, unity_remote
+from . import android, cocos_files, engine_code, game_code, js_values, laya_files, unity_files, unity_remote
 from .package_reader import Blocked, Package, sha256_file
 from .remote import RemoteFiles, bundle_configs, bundle_server
 
@@ -68,6 +68,7 @@ NEEDS = {"COCOS_BUNDLES_REMOTE": "用 --remote 给出远程资源缓存（微信
          "PROTOCOL_NOT_FOUND": "给出协议定义、抓包记录或带消息号的游戏代码",
          "UNITY_OBJECT_CONTENT_NOT_READ": "运行 grea analyze gameplay-evidence，它读取界面文字并关联到 Prefab 和场景",
          "ENGINE_IDENTIFY_ONLY": "这个引擎的资源计数尚未实现",
+         "LAYA_CONTENT_NOT_GIVEN": "用 --remote 给出游戏的下载缓存（微信 gamecaches 目录、URL 索引文件）或 CDN 镜像目录；游戏自己的打包文件要先拆开",
          "MINIGAME_FIELD_MISSING": "从小游戏发布平台核对",
          "PACKAGES_ENCRYPTED": "用 grea source decrypt-v1mmwx-wxapkg 解密后重新分析",
          "SUBPACKAGES_MISSING": "把主包和分包放进同一个目录再分析"}
@@ -819,7 +820,7 @@ class Scan:
                         match = re.search(pattern, text[:2 * 1024 * 1024], re.I)
                         version = match and match[1]
                 name = "LayaAir" if engine == "laya" else "Egret"
-                reason = issue("ENGINE_IDENTIFY_ONLY", "这个引擎目前只做识别，量级按文件扩展名估计。")
+                reason = None if engine == "laya" else issue("ENGINE_IDENTIFY_ONLY", "这个引擎目前只做识别，量级按文件扩展名估计。")
                 if not version:
                     reason = self.version_reason(stated, "ENGINE_VERSION_UNKNOWN", f"是 {name} 的包，但没有读出版本。")
                 return self.finding("engine", name, id="engine", value=engine, version=version,
@@ -1003,6 +1004,8 @@ class Scan:
             self.unity_scale()
         elif kind in ("cocos2", "cocos3") or (kind == "unknown" and self.facts.get("cocos", {}).get("bundles")):
             self.cocos_scale()
+        elif kind == "laya":
+            self.laya_scale()
         else:
             self.file_scale(kind)
         self.config_metric()
@@ -1296,6 +1299,56 @@ class Scan:
             self.unknown("text", "text", "界面文本条数", "TEXT_NEEDS_IMPORTS",
                          "界面文字在 Prefab 的 import 文件里；给出的材料里没有这些文件。")
 
+    def laya_rows(self):
+        """(name, location, size, read) of the files of the package and of the downloads, each path once."""
+        for member in self.package.members:
+            if not member.superseded:
+                yield member.path, member.location, member.size, member.read
+        seen, given = set(), {path for path, _ in self.remote.files.values()}
+        for url, (path, size) in sorted(self.remote.files.items()):
+            name = url.split("?", 1)[0]
+            if name not in seen:
+                seen.add(name)
+                yield name, url, size, path.read_bytes
+        for root in self.remote.mirrors:
+            for path in sorted(root.rglob("*")):
+                if path.is_file() and not path.is_symlink() and path not in given:
+                    yield path.relative_to(root).as_posix(), str(path), path.stat().st_size, path.read_bytes
+
+    def laya_scale(self):
+        files = Census()
+
+        def rows():
+            for name, location, size, read in self.laya_rows():
+                files.add_file(name, size, b"", location)
+                yield name, location, size, read
+
+        found = laya_files.census(rows())
+        reason = issue("LAYA_CONTENT_NOT_GIVEN", "包里没有 LayaAir 或 FairyGUI 的内容文件。它们多半在服务器上，或装在游戏自己的打包文件里。")
+        if not any(found.counts[kind] for kind in ("prefab", "scene", "material", "model", "animation", "atlas")):
+            return self.file_scale("laya", reason)
+        self.facts["laya"] = found
+        remote = bool(self.remote.files or self.remote.mirrors)
+        where = "包和给出的下载" if remote else "包"
+        method = f"逐个读取{where}里的文件；只在服务器上的内容不在其中"
+        for id, label in (("prefab", "Prefab"), ("scene", "三维场景"), ("material", "材质"), ("model", "三维网格"), ("animation", "动画"), ("effect", "含粒子的文件"),
+                          ("image", "图片"), ("sprite", "图集里的小图"), ("atlas", "图集"), ("text", "界面文本条数")):
+            if not found.counts[id]:
+                self.unknown(id, id, label, "LAYA_CONTENT_NOT_GIVEN", f"读到的{where}里没有，不能说明游戏里没有。")
+                continue
+            self.metric(id, id, label, count=found.counts[id], bytes=found.bytes[id] or None, basis="estimate", confidence="high" if remote else "medium", method=method,
+                        evidence=[self.cite(location, "laya-file") for location in found.examples[id]], breakdown=dict(parts=found.share(id)))
+        if own := found.own_materials():
+            self.metric("shader", "shader", "游戏自己的材质类型", count=len(own), basis="estimate", confidence="medium", method="材质文件里引擎没有的类型，每种对应一个自定义 Shader", breakdown=dict(types=own[:40]))
+        for kind in ("audio", "video", "font", "spine", "dragonbones", "config"):
+            row = files.get(kind)
+            self.metric(kind, kind, LABELS[kind], count=row["files"], bytes=row["bytes"], files=row["files"], basis="estimate", confidence="medium", method=f"按文件扩展名统计{where}里的文件",
+                        evidence=[self.cite(location, "file") for location in row["examples"][:3]])
+        if found.newer:
+            self.follow.append(issue("LAYA_NEWER_FILES", "这些是 LayaAir 3.x 格式的文件，没有统计。", count=found.newer))
+        if found.unreadable:
+            self.follow.append(issue("LAYA_FILES_UNREADABLE", "这些 LayaAir 或 FairyGUI 文件读不出来，没有统计。", count=found.unreadable))
+
     def file_scale(self, engine, reason=None):
         reason = reason or issue("ENGINE_IDENTIFY_ONLY", "这个引擎目前只做识别，Prefab、场景等资源对象没有计数。")
         for id, label in (("prefab", "Prefab"), ("scene", "场景"), ("text", "文本条数"), ("material", "材质"),
@@ -1314,7 +1367,7 @@ class Scan:
         self.derived_stack(with_engine)
         self.rules()
         self.scale(with_engine)
-        if with_engine["value"] in ("laya", "egret", "cocos2dx"):
+        if with_engine["value"] in ("egret", "cocos2dx") or with_engine["value"] == "laya" and "laya" not in self.facts:
             with_engine["coverage"] = "identify"
         elif with_engine["value"] != "unknown":
             with_engine["coverage"] = "full"
