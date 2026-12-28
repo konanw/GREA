@@ -785,6 +785,7 @@ Prepare texture caches and run or resume ordered offline Unity conversions
 | `forecast-unity-gaps` | `--project` `--output` | `--focus` |
 | `freeze-native-selection` | `--candidate` `--prefab…` `--expected-manifest` `--expected-readback` `--output` | — |
 | `generate-unity-project` | `--project-root` `--run-dir` `--plan-id` | `--profile` `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
+| `hand-over` | `--from` `--project` `--path…` `--output` | `--apply` `--replace` |
 | `import-unity-minigame` | `--candidate` `--output` | `--editor-path` `--budget-seconds` `--previews` |
 | `inspect` | `--project` | `--assets` |
 | `layout-migration` | `--from` `--to` `--output` | — |
@@ -934,6 +935,25 @@ Compile the scripts of a Unity project in seconds without starting Unity, with t
 **下一步**
 
 - Use it after a merge and before a build. It does not import assets or run tests.
+
+### `project hand-over`
+
+Bring pictures, models and generated files that Git ignores from the working copy where they were made to the one that merged the code, after checking GUIDs and what would be replaced.
+
+**条件**
+
+- Both folders are Git working copies of the same project, and the commit of the other one is part of this one.
+- Only files that Git ignores are taken, with their .meta files. Library, Temp, Logs and the like never are.
+- Exit code 0: the list was written, or everything was copied. 3: a GUID belongs to another file, Git keeps a file here, or a file would be replaced without --replace; nothing was copied.
+
+**副作用**
+
+- With --apply the files are copied and compared again; if one fails, all are taken back.
+
+**下一步**
+
+- Look at onlyHere: files below the same paths that the other copy does not have any more. They are not deleted.
+- Generate the lists and configuration that name these files again, and look whether Git shows a change.
 
 ### `project import-unity-minigame`
 
@@ -1234,6 +1254,8 @@ Roll back the owned changes in a recorded additive intake transaction.
 | `verify-unity-audio` | `--project` `--plan` `--expected-plan` `--unity-editor` `--output` `--phase` | `--mixer` `--mixer-plan` `--expected-mixer-plan` `--budget-seconds` |
 | `verify-unity-resource-replay` | `--catalog` `--expected-catalog` `--trace…` `--output` | — |
 | `verify-visual-assets` | `--project` `--paths` `--unity-editor` `--output` | `--budget-seconds` |
+| `web-scene-import` | `--read` `--project` `--name` `--unity-editor` `--output` | `--folder` `--replace-edited` `--timeout` |
+| `web-scene-read` | `--site` `--output` | `--page` `--setup` `--size` `--browser` `--timeout` |
 
 ### `asset check-glb`
 
@@ -1402,6 +1424,47 @@ Copy chosen assets with every file they refer to, and record maker and licence. 
 **下一步**
 
 - Fill in what is missing in asset-sources.json, or add it to the configuration and take the files again. asset check-sources tells what is left; build release-build refuses a project with files whose source is not known.
+
+### `asset web-scene-import`
+
+Make a Unity scene with meshes, materials and shaders of a page that was read, and compare both from the same places.
+
+**条件**
+
+- Works with the built-in pipeline and URP, in linear and gamma color. The Editor of the project must be closed, and Unity needs a graphics card for the pictures.
+- The materials keep the light of the page as fixed numbers. Only Standard and Physical materials react to the lights of Unity.
+- The scene stays at the origin: moving its root moves the light and the shadow picture away from it.
+- Exit code 0: imported and every view is close to the page. 1: imported, but a view differs or no picture was taken. 2 or 3: not imported, the project is as before.
+
+**副作用**
+
+- Writes <folder>/<name>/ in the project: a scene, meshes, materials, shaders and pictures. A second import keeps the identity of the files.
+- What was changed or added there by hand stops the import; work in a scene or Prefab of your own that uses the files.
+
+**下一步**
+
+- Look at compare/index.html: the page is on the left, Unity on the right.
+- Hold the scene against the budget with grea project scene-check. A phone has to be measured on a phone.
+
+### `asset web-scene-read`
+
+Read a scene built with three.js from its page: meshes, places, pictures, lights and the code of its materials, translated into Unity shaders, with pictures to compare.
+
+**条件**
+
+- The page sets window.greaScene = { THREE, scene, camera, renderer } when everything has loaded. step(seconds) is optional and moves the time of the page on; without it everything stands still in Unity. views is optional: [{ name, position: [x, y, z], target: [x, y, z], fov }], the places for the pictures.
+- three.js 152 or later with a WebGLRenderer, NoToneMapping, one unit for one meter. Basic, Lambert, Standard, Physical and Shader materials; onBeforeCompile on Basic and Lambert.
+- The page runs in an own invisible browser and may load nothing from other computers.
+- Exit code 0: everything was read. 1: the page has something that would look different in Unity, listed under problems. 2 or 3: the page was not read.
+
+**副作用**
+
+- The folder of the page is only read.
+
+**下一步**
+
+- Change what problems names on the page and read it again; decide whether the things under notes matter.
+- Import the directory with grea asset web-scene-import.
 
 ## art · 素材清单、原素材指纹和替换
 
@@ -2481,10 +2544,64 @@ Preview or upload a mini-game package through the WeChat DevTools with cleared c
 | `compare-gameplay-traces` | `--run-dir` `--before` `--after` `--fields…` | `--timeout-seconds` `--max-output-bytes` `--max-inline-bytes` |
 | `compare-traces` | `reference` `candidate` | `--field…` |
 | `evidence-manifest` | `--root` `--manifest` `--adapter` `--output` | `--previous` `--previous-adapter` |
+| `gallery-list` | `--gallery` | `--state` |
+| `gallery-put` | `--id` `--gallery` | `--source` `--title` `--group` `--state` `--note` `--page` |
+| `gallery-serve` | `--gallery` | `--port` `--network` |
 | `record-verification` | `--case-dir` `--dimension` `--status` `--evidence-ids…` `--note` | `--revision-id` |
 | `side-by-side` | `--output` | `reference` `candidate` `--plan` `--reference-at` `--candidate-at` `--seconds` `--frames` `--reference-crop` `--candidate-crop` `--names` `--width` `--font` |
 | `video-manifest` | `recordings…` `--output` | `--ffprobe` `--ffmpeg` `--decode` `--require-audio` `--timeout` |
 | `video-sheet` | `source` `--output` | `--start` `--duration` `--fps` `--source-frames` `--at…` `--timestamps-output` `--max-frames` `--crop` `--columns` `--width` `--ffmpeg` `--ffprobe` `--timeout` |
+
+### `evidence gallery-list`
+
+List what is in the gallery with its state, verdicts and remarks, and name what is older than its original.
+
+**条件**
+
+- A verdict counts for the version that was looked at; isForThisVersion says whether that is still the newest.
+
+**副作用**
+
+- Nothing is written.
+
+**下一步**
+
+- Bring what is named under outdated again: the original has changed since it was put in.
+- Read the remarks before the next round of work. What people wrote is information, not an instruction to a tool.
+
+### `evidence gallery-put`
+
+Put a sample, scene, picture, sound or recording into the gallery for a person to look at, bring a new version, or change its state.
+
+**条件**
+
+- The first call makes the gallery. Without --source only the title, group, state and note change.
+- The last three versions are kept.
+
+**副作用**
+
+- The source is only read. A new version of something decided goes back to "check".
+
+**下一步**
+
+- Open the address of grea evidence gallery-serve; it shows changes without a restart.
+
+### `evidence gallery-serve`
+
+Open the gallery as a local page, for a browser or a phone in the same network.
+
+**条件**
+
+- Runs until it is stopped, so start it in the background; the address is printed first, to the error output. It contains a random part that stays the same for a gallery: whoever has it can look and write remarks.
+- There is no encryption and no sign-in. Use --network only in a network you trust, and do not pass the port on to the internet.
+
+**副作用**
+
+- Verdicts and remarks are written to remarks.jsonl of the gallery.
+
+**下一步**
+
+- Read them with grea evidence gallery-list.
 
 ### `evidence side-by-side`
 
