@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Snapshot installed non-builtin UPM packages and prepare verified offline install plans."""
-import argparse,hashlib,json,tarfile,tempfile,os,re
+import argparse,hashlib,json,sys,tarfile,tempfile,os,re
 from grea.host.paths import Path
+from grea.kernel.errors import said
 from grea.kernel.safe_paths import disjoint, relative_name
 
 def sha(p,private_markers=()):
@@ -120,5 +121,6 @@ def main(argv=None):
  try:
   if a.cmd=='snapshot':return snapshot(a.project,a.output)
   plan(a.backup,a.package,a.output);return 0
- except tarfile.TarError as e:raise ValueError('The package archive cannot be read: '+str(e)) from e
+ except (OSError,ValueError,KeyError,tarfile.TarError) as e:
+  print(said(e),file=sys.stderr);return 2
 if __name__=='__main__':raise SystemExit(main())
